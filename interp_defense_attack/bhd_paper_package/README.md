@@ -86,3 +86,10 @@ MANIFEST.tsv           本包所有文件 + 字节数
 - 没有包含基座模型权重、没有包含可再生的激活特征缓存。
 - judge 校准：Qwen2.5-32B judge_v2 vs Opus gold（200 条）exact .910 / κ .8527（`labels/gold/fs32b_200_v2.jsonl` 与 `labels/gold/full_claude-opus-5-5/rows.jsonl` 可复算）。
 - CORE-5 在 97-prefix suite 的响应与原始 BHD responses 非 byte-identical（bf16 batch 组合噪声，exact continuation match 25–40%），同 prompt judge 标签一致率 95.1%，见 `HOW_TO_RUN.md`。
+
+## GitHub 下载
+
+已上传到 `szx1128/data` 的 `interp_defense_attack/bhd_paper_package/`：
+- `README.md` / `HOW_TO_RUN.md` / `MANIFEST.tsv` / `DOWNLOAD.md` / `SHA256SUMS.txt`
+- `parts/bhd_paper_package.tar.gz.part000` … `part043`（共 44 片，约 2.0GB）
+- 重组：`cat parts/bhd_paper_package.tar.gz.part* > bhd_paper_package.tar.gz && sha256sum -c SHA256SUMS.txt && tar xzf bhd_paper_package.tar.gz`
