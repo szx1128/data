@@ -1,7 +1,7 @@
 # HarmScope / BHD — 新实验精简结果包（ALL_RESULTS_COMPACT，2026-12-28）
 
 这是 2026-12-25 → 2026-12-28 为回应 6.2-sol 审稿意见而跑的全部新实验的**可分析结果包**：
-结论 + 怎么跑 + 全部标签/分数/指标（可自己画图列表）。压缩包 3 个分片（`ALL_RESULTS_COMPACT.tar.gz.part-aa/ab/ac`），
+结论 + 怎么跑 + 全部标签/分数/指标（可自己画图列表）。压缩包 4 个分片（`ALL_RESULTS_COMPACT.tar.gz.part-aa/ab/ac/ad`），
 解压：`cat ALL_RESULTS_COMPACT.tar.gz.part-* > ALL_RESULTS_COMPACT.tar.gz && tar xzf ALL_RESULTS_COMPACT.tar.gz`。
 
 ## 目录
@@ -17,6 +17,7 @@
 | `scripts/` | 全部 Python 脚本（生成、judge、打分、指标、标注、`make_result_csvs.py`） |
 | `jobs/` | 1,425 个实际执行的 job 脚本 |
 | `logs/` | 运行日志 |
+| `other_methods/` | 辅助 monitor 结果：`alert_*.json`、`fgas_*.json`、`trace_*.json`（v1 网格，各 6,815 行）、`amra/amra_llama31_*.json`、`mechsuits/qwen_test_*.json` |
 | `RAW_ARTIFACTS.tsv` | 原始文件级清单（完整版 `ALL_RESULTS/raw/` 的索引） |
 
 ## 关键结论（详见 docs/NEW_EXPERIMENTS_REPORT.md）
