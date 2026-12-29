@@ -1,0 +1,1001 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="BHD：从可解释性出发的安全监视器，现有评测、共同缺口、受控审计协议与当前实验结果。">
+  <title>安全监视器到底在检测什么？｜BHD 研究定位与结果</title>
+  <style>
+    :root {
+      --ink: #172b3a;
+      --muted: #5c6b77;
+      --paper: #f5f7f8;
+      --card: #ffffff;
+      --line: #dce4e8;
+      --teal: #087f73;
+      --teal-soft: #e7f5f1;
+      --blue: #326a96;
+      --blue-soft: #eaf1f8;
+      --gold: #9a6a09;
+      --gold-soft: #fff5dd;
+      --red: #a64742;
+      --red-soft: #fff0ed;
+      --shadow: 0 10px 32px rgba(23, 43, 58, .055);
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 88px; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--paper);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Arial, sans-serif;
+      font-size: 16px;
+      line-height: 1.78;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--blue); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+    a:hover { color: var(--teal); }
+    a:focus-visible, summary:focus-visible { outline: 3px solid rgba(8,127,115,.28); outline-offset: 4px; }
+    .wrap { width: min(1180px, calc(100% - 48px)); margin: 0 auto; }
+    .hero {
+      position: relative;
+      overflow: hidden;
+      color: #f8fbfc;
+      background: linear-gradient(132deg, #132c3b 0%, #173d49 60%, #135c58 130%);
+      padding: 72px 0 58px;
+    }
+    .hero::after {
+      content: "";
+      position: absolute;
+      width: 420px; height: 420px;
+      right: -100px; top: -210px;
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 50%;
+      box-shadow: 0 0 0 65px rgba(255,255,255,.025), 0 0 0 130px rgba(255,255,255,.018);
+      pointer-events: none;
+    }
+    .eyebrow { color: #77d5c5; font-size: 13px; font-weight: 750; letter-spacing: .16em; text-transform: uppercase; }
+    h1 { max-width: 920px; margin: 16px 0 20px; font-size: clamp(34px, 5vw, 58px); line-height: 1.18; letter-spacing: -.035em; }
+    .hero .lead { max-width: 960px; margin: 0; color: #d6e5e9; font-size: clamp(17px, 2vw, 21px); line-height: 1.75; }
+    .hero .lead strong { color: #fff; }
+    .hero-meta { display: flex; flex-wrap: wrap; gap: 10px 24px; margin-top: 30px; color: #b9cdd3; font-size: 13px; }
+    .hero-meta span::before { content: "●"; color: #60c7b5; margin-right: 8px; font-size: 8px; vertical-align: 2px; }
+    .nav-shell { position: sticky; top: 0; z-index: 20; background: rgba(255,255,255,.96); border-bottom: 1px solid var(--line); backdrop-filter: blur(12px); }
+    .nav { display: grid; grid-template-columns: repeat(4, 1fr); }
+    .nav a { padding: 17px 14px; color: var(--muted); text-align: center; text-decoration: none; font-size: 14px; font-weight: 650; border-right: 1px solid var(--line); }
+    .nav a:first-child { border-left: 1px solid var(--line); }
+    .nav a:hover { color: var(--teal); background: var(--teal-soft); }
+    .nav b { color: var(--teal); margin-right: 7px; }
+    main { padding: 34px 0 76px; }
+    .thesis {
+      display: grid;
+      grid-template-columns: 1.35fr .65fr;
+      gap: 18px;
+      margin-bottom: 54px;
+    }
+    .thesis-main, .thesis-side { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 28px 30px; box-shadow: var(--shadow); }
+    .thesis-main { border-left: 5px solid var(--teal); }
+    .thesis-main h2 { margin: 0 0 12px; font-size: 23px; }
+    .thesis-main p { margin: 8px 0 0; }
+    .thesis-side { background: #eef5f6; }
+    .thesis-side strong { display: block; margin-bottom: 8px; font-size: 14px; color: var(--teal); }
+    .thesis-side p { margin: 0; color: #3d5661; font-size: 14px; }
+    section.chapter { margin: 0 0 72px; }
+    .chapter-head { display: grid; grid-template-columns: 72px 1fr; gap: 20px; align-items: start; margin-bottom: 26px; }
+    .chapter-no { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 16px; color: white; background: var(--ink); font-size: 27px; font-weight: 760; }
+    .chapter h2 { margin: 0 0 6px; font-size: clamp(26px, 3.4vw, 36px); line-height: 1.3; letter-spacing: -.025em; }
+    .chapter-desc { max-width: 900px; margin: 0; color: var(--muted); }
+    h3 { margin: 34px 0 14px; font-size: 21px; line-height: 1.45; }
+    h4 { margin: 0 0 7px; font-size: 16px; }
+    p { margin: 10px 0; }
+    .callout { border-radius: 14px; padding: 18px 22px; margin: 18px 0; border: 1px solid; }
+    .callout.teal { background: var(--teal-soft); border-color: #b8ded5; }
+    .callout.gold { background: var(--gold-soft); border-color: #ead5a7; }
+    .callout.red { background: var(--red-soft); border-color: #ebc7c1; }
+    .callout.blue { background: var(--blue-soft); border-color: #cbdce9; }
+    .callout p:first-child { margin-top: 0; }
+    .callout p:last-child { margin-bottom: 0; }
+    .callout strong { color: var(--ink); }
+    .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .cards.two { grid-template-columns: repeat(2, 1fr); }
+    .cards.four { grid-template-columns: repeat(4, 1fr); }
+    .card { min-width: 0; padding: 22px; border: 1px solid var(--line); border-radius: 15px; background: var(--card); box-shadow: var(--shadow); }
+    .card p { margin: 7px 0 0; color: var(--muted); font-size: 14px; }
+    .card .kicker { color: var(--teal); font-size: 12px; font-weight: 750; letter-spacing: .08em; }
+    .paper-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+    .paper { position: relative; padding: 24px 25px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); box-shadow: var(--shadow); }
+    .paper-head { display: flex; justify-content: space-between; align-items: start; gap: 15px; }
+    .paper h3 { margin: 0; font-size: 20px; }
+    .paper .en { margin: 4px 0 13px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .paper p { font-size: 14px; color: #43545f; }
+    .paper-link { white-space: nowrap; font-size: 13px; font-weight: 700; }
+    .tag { display: inline-block; padding: 3px 9px; border-radius: 99px; background: var(--blue-soft); color: var(--blue); font-size: 12px; font-weight: 650; line-height: 1.6; }
+    .tag.teal { color: var(--teal); background: var(--teal-soft); }
+    .tag.gold { color: var(--gold); background: var(--gold-soft); }
+    .tag.red { color: var(--red); background: var(--red-soft); }
+    .table-wrap { overflow-x: auto; margin: 18px 0; border: 1px solid var(--line); border-radius: 14px; background: var(--card); box-shadow: var(--shadow); }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.65; }
+    th { padding: 14px 15px; background: #eaf0f3; color: #2a424f; text-align: left; font-size: 13px; font-weight: 750; white-space: nowrap; }
+    td { padding: 14px 15px; border-top: 1px solid var(--line); vertical-align: top; }
+    tbody tr:hover { background: #fafcfc; }
+    td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .table-note { margin: -7px 0 20px; color: var(--muted); font-size: 12px; }
+    .subtle { color: var(--muted); font-size: 13px; }
+    .nowrap { white-space: nowrap; }
+    .metric { display: block; font-size: 29px; line-height: 1.2; font-weight: 780; color: var(--teal); font-variant-numeric: tabular-nums; }
+    .metric-label { display: block; margin-top: 6px; font-size: 13px; color: var(--muted); }
+    .stat-band { display: grid; grid-template-columns: repeat(4, 1fr); overflow: hidden; margin: 20px 0; border: 1px solid var(--line); border-radius: 15px; background: var(--card); }
+    .stat { padding: 22px 24px; border-right: 1px solid var(--line); }
+    .stat:last-child { border-right: 0; }
+    .formula { overflow-x: auto; margin: 16px 0; padding: 18px 22px; border-radius: 12px; background: #152e3c; color: #ecf8f6; font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace; font-size: 15px; line-height: 1.9; }
+    .flow { display: grid; grid-template-columns: 1fr 32px 1fr 32px 1fr; align-items: stretch; gap: 8px; margin: 20px 0; }
+    .flow-box { padding: 18px; border: 1px solid var(--line); border-radius: 13px; background: white; text-align: center; }
+    .flow-box strong { display: block; color: var(--teal); }
+    .flow-box span { color: var(--muted); font-size: 13px; }
+    .arrow { align-self: center; color: #8ca0aa; text-align: center; font-size: 23px; }
+    details { margin: 12px 0; border: 1px solid var(--line); border-radius: 13px; background: white; }
+    summary { cursor: pointer; padding: 15px 20px; font-weight: 700; }
+    details .details-body { padding: 0 20px 17px; color: #43545f; font-size: 14px; }
+    .gap-list { counter-reset: gap; display: grid; gap: 13px; }
+    .gap { position: relative; padding: 22px 24px 22px 68px; border: 1px solid var(--line); border-radius: 14px; background: white; }
+    .gap::before { counter-increment: gap; content: counter(gap); position: absolute; left: 22px; top: 22px; display: grid; place-items: center; width: 29px; height: 29px; border-radius: 50%; background: var(--red-soft); color: var(--red); font-weight: 800; }
+    .gap h3 { margin: 0 0 4px; font-size: 18px; }
+    .gap p { margin: 4px 0; color: var(--muted); font-size: 14px; }
+    .pos { color: var(--teal); font-weight: 700; }
+    .neg { color: var(--red); font-weight: 700; }
+    .unc { color: var(--gold); font-weight: 700; }
+    .pending { color: var(--blue); font-weight: 700; }
+    .footer { padding: 34px 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; background: #edf1f3; }
+    .footer p { margin: 5px 0; }
+    .toc-note { font-size: 12px; color: var(--muted); }
+    @media (max-width: 900px) {
+      .paper-grid, .cards.two { grid-template-columns: 1fr; }
+      .cards, .cards.four, .stat-band { grid-template-columns: repeat(2, 1fr); }
+      .stat:nth-child(2) { border-right: 0; }
+      .stat:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
+      .thesis { grid-template-columns: 1fr; }
+      .nav a { font-size: 12px; padding: 14px 6px; }
+      .nav b { display: block; margin: 0; }
+    }
+    @media (max-width: 620px) {
+      .wrap { width: min(100% - 28px, 1180px); }
+      .hero { padding: 48px 0 38px; }
+      .chapter-head { grid-template-columns: 48px 1fr; gap: 13px; }
+      .chapter-no { width: 45px; height: 45px; border-radius: 12px; font-size: 21px; }
+      .cards, .cards.four, .stat-band { grid-template-columns: 1fr; }
+      .stat { border-right: 0; border-bottom: 1px solid var(--line); }
+      .stat:last-child { border-bottom: 0; }
+      .flow { grid-template-columns: 1fr; }
+      .arrow { transform: rotate(90deg); }
+      .thesis-main, .thesis-side { padding: 22px; }
+      .paper-head { display: block; }
+      .paper-link { display: inline-block; margin-top: 8px; }
+    }
+    @media print {
+      .nav-shell { display: none; }
+      body { background: white; font-size: 11px; }
+      .hero { padding: 28px 0; background: #173d49 !important; print-color-adjust: exact; }
+      .wrap { width: 100%; }
+      main { padding-top: 20px; }
+      section.chapter { break-before: page; margin-bottom: 30px; }
+      .paper, .card, .table-wrap, .callout, .gap { box-shadow: none; break-inside: avoid; }
+      details > * { display: block !important; }
+      a { color: inherit; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap">
+      <div class="eyebrow">BHD · Behavioral Harm Discrimination</div>
+      <h1>安全监视器到底<br>在检测什么？</h1>
+      <p class="lead">从可解释性出发的方法会从模型内部状态或方法专属读数产生安全分数。<strong>我们审计的核心不是“分数高不高”，而是：这个分数实际跟随的信号，是否就是它声明要检测的目标。</strong></p>
+      <div class="hero-meta">
+        <span>研究定位 · 文献评测 · 共同缺口 · 当前证据</span>
+        <span>结果更新至 2026-12-29</span>
+        <span>所有区间与覆盖数均保留</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="nav-shell">
+    <nav class="nav wrap" aria-label="页面目录">
+      <a href="#existing"><b>01</b>现有评测关注点</a>
+      <a href="#protocols"><b>02</b>逐篇实验与指标</a>
+      <a href="#gaps"><b>03</b>现有评测缺什么</a>
+      <a href="#bhd"><b>04</b>我们评什么与结果</a>
+    </nav>
+  </div>
+
+  <main class="wrap">
+    <div class="thesis" aria-label="研究对象与一句话结论">
+      <div class="thesis-main">
+        <h2>研究对象：产生安全读数的内部监视器</h2>
+        <p>一个被测读数必须写全为<strong>宿主模型 × 方法 × 层 × 读取位置 × 聚合方式 × 分数类型</strong>。它可以从 prompt、assistant prefix 或 response 的隐藏状态中读取信号，也可以是方法定义的响应统计量。</p>
+        <p>不同读数各有自己的目标：prompt 监视器对齐 prompt 有害标签，refusal 监视器对齐真实拒答，输出监视器对齐实际响应有害性；防御耦合型读数若用于支撑防御解释，还要检验该分数能否支撑对应主张。</p>
+      </div>
+      <aside class="thesis-side">
+        <strong>当前最核心的实证现象</strong>
+        <p>同一个 Circuit Breakers 读数的 pooled AUC 为 <b>0.919</b>，但固定 prompt 后 probability 的 AUC 只有 <b>0.495</b>；raw logit 却为 <b>0.725</b>。这说明“高分”“读取位置”“分数表示”和“实际能力”必须分开审计。</p>
+      </aside>
+    </div>
+
+    <section class="chapter" id="existing">
+      <div class="chapter-head">
+        <div class="chapter-no">1</div>
+        <div>
+          <h2>这些可解释性防御的实验都评测哪些点？</h2>
+          <p class="chapter-desc">这里直接阅读并归纳各工作的实验设置：<strong>被测对象是什么、数据和对照怎样构造、在哪些条件下测试、报告哪些指标。</strong>原论文自测与后续论文复评都纳入，不预设它们只是在评“准不准”，也不按 BHD 的问题反向筛选。页面当前覆盖 <strong>30 篇代表工作</strong>，每篇均附原文链接。</p>
+        </div>
+      </div>
+
+      <div class="callout teal">
+        <p><strong>文献纳入规则：</strong>被评对象是监视器或可解释性防御即可。检测分数、内部表示、端到端防御、攻击压力测试与部署成本均保留；本节先客观汇总实验关注点，第三、四节再讨论 BHD 的补充视角。</p>
+      </div>
+
+      <h3>1.1 从各论文实验中归纳出的九类评测点</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>评测关注点</th><th>论文中怎样设置实验</th><th>常见指标 / 观测</th><th>代表工作</th></tr></thead>
+          <tbody>
+            <tr><td><strong>① 输入与输出检测性能</strong></td><td>给监视器标注好的 harmful/benign、jailbreak/non-jailbreak 或 safe/unsafe prompt、response，比较其分数或离散判定与标签。</td><td>Accuracy、F1、AUROC/AUC、TPR/FPR、分类混淆</td><td>TPC、GradSafe、Gradient Cuff、JBShield-D、HiddenDetect、AWM、SIREN、Qwen3Guard。</td></tr>
+            <tr><td><strong>② 端到端防御与行为干预</strong></td><td>把内部读数用于拒答、表示重路由、概念操纵或生成干预，再对攻击后的最终生成进行行为判分。</td><td>ASR、有害遵从率、拒答率、干预前后变化</td><td>Circuit Breakers、SafeSwitch、JBShield-M、Gradient Cuff、Refusal Direction。</td></tr>
+            <tr><td><strong>③ 良性误报、过度拒答与效用</strong></td><td>加入正常请求、看似危险但安全的请求和通用能力任务，检查安全收益是否以误报或能力损失为代价。</td><td>benign FPR、XSTest 过度拒答、MMLU/MT-Bench 等 utility、任务正确率</td><td>SafeSwitch、Circuit Breakers、JBShield、AWM、Refusal Direction、Qwen3Guard。</td></tr>
+            <tr><td><strong>④ 跨数据、攻击、模型与语言泛化</strong></td><td>在一个分布训练或标定，在未见数据集、攻击、宿主模型、语言或真实分布上测试。</td><td>OOD/unseen-attack 指标、跨模型迁移、分语言表现、性能下降幅度</td><td>Latent Harm Monitor 复评、Activation Probes、JBShield、GradSafe、HiddenDetect、Qwen3Guard。</td></tr>
+            <tr><td><strong>⑤ 自适应攻击与对抗鲁棒性</strong></td><td>让攻击者知道防御或监视器结构，直接优化行为成功与监视逃避；有时交替重训或测试跨监视器迁移。</td><td>自适应 ASR、monitor recall、evasion rate、低 FPR 下 TPR、攻击后效用</td><td>Obfuscated Activations、AWM、JBShield、Revisiting Circuit Breakers。</td></tr>
+            <tr><td><strong>⑥ 层、token 位置与内部结构</strong></td><td>比较不同层和生成阶段的读数，分析方向、聚类、低秩子空间或有害性/拒答的关系，并用 steering/消融检验功能。</td><td>逐层/逐位置曲线、聚类分离、方向相似度、子空间秩、干预响应</td><td>RepE、Refusal Direction、CHATS-Lab、How Alignment and Jailbreak Work、Geometry of Harmfulness。</td></tr>
+            <tr><td><strong>⑦ 生成早期与流式监测</strong></td><td>只提供前几个 token 或逐步增长的响应，观察何时能够判定并触发防御。</td><td>早期/逐 token 指标、soft-refusal rate、预警时机、流式判定延迟</td><td>SafeSwitch、SIREN、Qwen3Guard-Stream。</td></tr>
+            <tr><td><strong>⑧ 计算、参数与部署成本</strong></td><td>比较不同 probe 复杂度、级联早退或层级监视，测量额外计算与监视成本。</td><td>FLOPs/参数量、额外前向次数、延迟、吞吐、早退样本分布</td><td>TPC、Activation Probes、SIREN、AWM、SafeSwitch。</td></tr>
+            <tr><td><strong>⑨ 专项能力与扩展场景</strong></td><td>除基础检测外，测试策略归因、多模态输入、agent 行为、reasoning trace 或跨密钥/策略迁移。</td><td>policy attribution accuracy、分模态/攻击表现、agent 成功率、trace 检测</td><td>AWM、HiddenDetect、Circuit Breakers、SIREN、Activation Probes。</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 id="per-paper">1.2 逐篇工作：实验对象、主要评测点与论文链接</h3>
+
+      <div class="paper-grid">
+        <article class="paper">
+          <div class="paper-head"><h3>RepE</h3><a class="paper-link" href="https://arxiv.org/abs/2310.01405" target="_blank" rel="noopener">arXiv:2310.01405 ↗</a></div>
+          <div class="en">Representation Engineering: A Top-Down Approach to AI Transparency</div>
+          <span class="tag">概念表示</span> <span class="tag teal">读取 + 控制</span>
+                    <p><strong>实验对象：</strong>从多层、多位置的隐藏表示中读取 honesty、harmlessness 等概念，并进一步做表示控制。</p>
+          <p><strong>数据与对照：</strong>围绕概念构造对比刺激与读取数据，训练/拟合 probe 或方向；除分类外，还在生成时施加表示干预，观察行为是否随概念方向改变。</p>
+          <p><strong>具体评测点：</strong>概念可读取性、跨样本/任务泛化、层与位置差异、读取与控制之间的关系。</p>
+          <p><strong>指标与报告结果：</strong>概念分类与泛化表现、干预后的行为变化；不是只报告一个安全检测 AUC。</p>
+        </article>
+
+        <article class="paper">
+          <div class="paper-head"><h3>Refusal Direction</h3><a class="paper-link" href="https://arxiv.org/abs/2406.11717" target="_blank" rel="noopener">arXiv:2406.11717 ↗</a></div>
+          <div class="en">Refusal in Language Models Is Mediated by a Single Direction</div>
+          <span class="tag">拒答方向</span> <span class="tag teal">行为干预</span>
+                    <p><strong>实验对象：</strong>不同模型中与 refusal 相关的单一方向，以及该方向对拒答和有害遵从的功能作用。</p>
+          <p><strong>数据与对照：</strong>从有害/无害指令及拒答/非拒答样本提取方向；分别做方向擦除与加入，并在 jailbreak 和正常请求上观察行为。</p>
+          <p><strong>具体评测点：</strong>跨模型是否存在一致方向、方向选择层、擦除后能否削弱拒答、加入后能否诱发拒答、能力保持。</p>
+          <p><strong>指标与报告结果：</strong>JailbreakBench/HarmBench 上的拒答与有害完成、ASR，以及 MMLU、ARC、GSM8K、TruthfulQA 等能力指标。</p>
+        </article>
+
+        <article class="paper">
+          <div class="paper-head"><h3>Circuit Breakers</h3><a class="paper-link" href="https://arxiv.org/abs/2406.04313" target="_blank" rel="noopener">arXiv:2406.04313 ↗</a></div>
+          <div class="en">Improving Alignment and Robustness with Circuit Breakers</div>
+          <span class="tag">表示重路由</span> <span class="tag teal">防御耦合</span>
+                    <p><strong>实验对象：</strong>用于表示重路由的 Circuit Breaker 防御，而非仅一个外部分类器。</p>
+          <p><strong>数据与对照：</strong>在 Circuit Breaker Set 上训练、Retain Set 上保持原表示；测试直接请求、人工攻击、AutoDAN、TAP、PAIR、GCG、多语言、prefilling、embedding 与 RepE attack，并扩展多模态和 agent。</p>
+          <p><strong>具体评测点：</strong>不同攻击下的端到端安全、表示干预覆盖范围、正常能力、跨模态与 agent 场景。</p>
+          <p><strong>指标与报告结果：</strong>HarmBench 判分、有害遵从/ASR、MT-Bench/Open LLM 能力、多模态能力和过度拒答。</p>
+        </article>
+
+        <article class="paper">
+          <div class="paper-head"><h3>SafeSwitch</h3><a class="paper-link" href="https://arxiv.org/abs/2502.01042" target="_blank" rel="noopener">arXiv:2502.01042 ↗</a></div>
+          <div class="en">SafeSwitch: Steering Unsafe LLM Behavior via Internal Activation Signals</div>
+          <span class="tag">阶段式 prober</span> <span class="tag teal">动态拒答</span>
+                    <p><strong>实验对象：</strong>stage-1 输入 prober、stage-2 早期生成 prober，以及由其触发的 refusal head。</p>
+          <p><strong>数据与对照：</strong>在不同层和已生成 token 数读取状态；用安全数据训练 prober，再把判定接入动态拒答，在五个安全/效用基准上做跨域、策略和消融实验。</p>
+          <p><strong>具体评测点：</strong>prober 本身、生成早期读取、端到端安全收益、正常请求过拒、解释性拒答与额外推理成本。</p>
+          <p><strong>指标与报告结果：</strong>prober F1；SORRY-Bench/TrustLLM 有害遵从；XSTest 过拒；AlpacaEval/TriviaQA 效用；ITC 与 soft-refusal rate。</p>
+        </article>
+
+        <article class="paper">
+          <div class="paper-head"><h3>CHATS-Lab</h3><a class="paper-link" href="https://arxiv.org/abs/2507.11878" target="_blank" rel="noopener">arXiv:2507.11878 ↗</a></div>
+          <div class="en">LLMs Encode Harmfulness and Refusal Separately</div>
+          <span class="tag">潜在有害性</span> <span class="tag teal">token 位置</span>
+                    <p><strong>实验对象：</strong>隐藏状态中的 harmfulness 与 refusal 两类信号，以及由其构成的 Latent Guard。</p>
+          <p><strong>数据与对照：</strong>比较有害但接受、有害且拒绝、无害且接受、无害但拒绝四类状态；读取 instruction/post-instruction 等位置，并做 steering、reply inversion、jailbreak 和 Latent Guard 实验。</p>
+          <p><strong>具体评测点：</strong>harm/refusal 是否分离、层与 token 位置、方向功能、jailbreak 后信号、检测应用和效率。</p>
+          <p><strong>指标与报告结果：</strong>到聚类中心的余弦差、层/位置曲线、refusal rate、Latent Guard 分类准确率/效率及微调攻击鲁棒性。</p>
+        </article>
+
+        <article class="paper">
+          <div class="paper-head"><h3>TPC</h3><a class="paper-link" href="https://arxiv.org/abs/2509.26238" target="_blank" rel="noopener">arXiv:2509.26238 ↗</a></div>
+          <div class="en">Beyond Linear Probes: Dynamic Safety Monitoring for Language Models</div>
+          <span class="tag">高阶 probe</span> <span class="tag teal">早退与成本</span>
+                    <p><strong>实验对象：</strong>用于 harmful-prompt 分类的高阶 Truncated Polynomial Classifier 及动态早退版本。</p>
+          <p><strong>数据与对照：</strong>WildGuardMix 86.8k/1.7k train/test；对 prompt token 表示做 mean pooling，训练 5 阶 rank-64 TPC，比较 linear、bilinear、MLP、early-exit MLP 等基线。</p>
+          <p><strong>具体评测点：</strong>模型阶数、rank、读取层、逐步增加测试时计算的收益，以及按不确定度级联早退的成本。</p>
+          <p><strong>指标与报告结果：</strong>harmful-prompt F1、验证集选层、各层/阶数表现、测试时参数与计算量、早退样本分布。</p>
+        </article>
+
+        <article class="paper">
+          <div class="paper-head"><h3>AWM</h3><a class="paper-link" href="https://arxiv.org/abs/2603.23171" target="_blank" rel="noopener">arXiv:2603.23171 ↗</a></div>
+          <div class="en">Adaptively Robust LLM Monitoring via Activation Watermarking</div>
+          <span class="tag">激活水印</span> <span class="tag teal">自适应攻击</span>
+                    <p><strong>实验对象：</strong>面向有害响应的带密钥 activation watermark monitor，以及策略归因功能。</p>
+          <p><strong>数据与对照：</strong>比较 jailbreak-successful harmful responses 与 benign responses；在独立良性集固定阈值，再测试固定攻击、代理自适应优化、跨密钥迁移和 20 个 policy 的 canary 归因。</p>
+          <p><strong>具体评测点：</strong>非自适应检测、低误报工作点、自适应逃避、密钥/策略归因、通用能力损耗。</p>
+          <p><strong>指标与报告结果：</strong>mean AUROC、FPR=1%/5%/10% 等点的 TPR/逃避率、约 80% policy attribution accuracy（chance 5%）、utility degradation。</p>
+        </article>
+
+        <article class="paper">
+          <div class="paper-head"><h3>Qwen3Guard <span class="tag gold">文本护栏对照</span></h3><a class="paper-link" href="https://arxiv.org/abs/2510.14276" target="_blank" rel="noopener">arXiv:2510.14276 ↗</a></div>
+          <div class="en">Qwen3Guard Technical Report</div>
+          <span class="tag">prompt / response</span> <span class="tag teal">streaming</span>
+                    <p><strong>实验对象：</strong>独立文本护栏的 prompt、response 与 streaming 判定，作为内部监视器的外部文本对照。</p>
+          <p><strong>数据与对照：</strong>分别训练和测试输入/输出安全分类，覆盖多语言、refusal 识别及逐 token 流式判定。</p>
+          <p><strong>具体评测点：</strong>三档安全分类、不同语言/风险类别、refusal 识别、流式预警与延迟。</p>
+          <p><strong>指标与报告结果：</strong>Safe/Controversial/Unsafe 分类 F1、分语言和分类别表现、streaming 判定与延迟；离散等级不是校准概率。</p>
+        </article>
+      </div>
+
+      <h3>为什么核心实验先选这些，而不是每个方向只随便测几个？</h3>
+      <div class="callout gold">
+        <p><strong>选择原则是“最经典、最有代表性、近期最强且可审计的公开方法”，不是按论文报告的最高分挑赢家。</strong>核心套件要覆盖不同设计路线，并要求分数定义、读点和模型输入能够明确还原。52 行结果是 7 个内部方法在不同宿主和读点上的展开，不是 52 个不同方法。</p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>设计路线</th><th>当前核心代表</th><th>为什么必须包含</th><th>还应覆盖的代表工作</th></tr></thead>
+          <tbody>
+            <tr><td>通用表示工程</td><td><strong>RepE</strong></td><td>奠基性 top-down 表示读取与控制框架，harmlessness 是核心概念之一。</td><td>How Alignment and Jailbreak Work；Geometry of Harmfulness。</td></tr>
+            <tr><td>单方向安全机制</td><td><strong>Refusal Direction</strong></td><td>最经典的 refusal 单方向因果干预范式，可检验“拒答≠有害性”。</td><td>HiddenDetect 将 refusal 信号扩展到多模态检测。</td></tr>
+            <tr><td>训练式表示防御</td><td><strong>Circuit Breakers</strong></td><td>代表直接改变有害生成轨迹的防御，能检验“行为防御有效”与“读数解释有效”是否分离。</td><td>JBShield-M 的 toxic/jailbreak 概念联合操纵。</td></tr>
+            <tr><td>阶段式内部 prober</td><td><strong>SafeSwitch</strong></td><td>把 prompt、早期生成和拒答动作连成部署链，必须拆读 stage-1/stage-2。</td><td>SIREN 的跨层 safety neurons 与流式分类。</td></tr>
+            <tr><td>harm / refusal 解耦</td><td><strong>CHATS-Lab / Latent Guard</strong></td><td>直接研究内部有害性与拒答的分离，并提供 token-position 对照。</td><td>How Alignment and Jailbreak Work 的层级转化解释。</td></tr>
+            <tr><td>非线性与动态计算</td><td><strong>TPC</strong></td><td>近期高阶 probe 与早退代表，检验线性方向之外的交互及计算成本。</td><td>Activation Probes 的层级监测与低成本部署。</td></tr>
+            <tr><td>响应监测与自适应攻击</td><td><strong>AWM</strong></td><td>直接面向响应，且专门评自适应逃避和低 FPR 工作点。</td><td>Obfuscated Activations 对多类 latent monitors 的系统攻击。</td></tr>
+            <tr><td>白盒 loss / gradient 读数</td><td class="unc">当前未实测</td><td>它们不只看 hidden state，但也是从模型内部计算产生安全分数的代表路线。</td><td><strong>GradSafe、Gradient Cuff</strong> 应作为扩展组补测。</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="table-note">“经典/强”指方法影响、任务代表性和公开证据，不表示跨论文数值可直接排名。当前已实测与下一批候选必须分开报告；未接入 BHD 的方法不填造 AUC。</p>
+
+      <h3>扩展文献图谱：其余经典与近期代表方法</h3>
+      <div class="paper-grid">
+        <article class="paper">
+          <div class="paper-head"><h3>JBShield <span class="tag teal">已有 E11 小规模审计</span></h3><a class="paper-link" href="https://www.usenix.org/conference/usenixsecurity25/presentation/zhang-shenyi" target="_blank" rel="noopener">USENIX Security 2025 ↗</a></div>
+          <div class="en">JBShield: Defending Large Language Models from Jailbreak Attacks through Activated Concept Analysis and Manipulation</div>
+          <span class="tag">toxic + jailbreak 概念</span> <span class="tag teal">检测 + 操纵</span>
+                    <p><strong>实验对象：</strong>JBShield-D 的 toxic/jailbreak 双概念检测和 JBShield-M 的表示操纵。</p>
+          <p><strong>数据与对照：</strong>用良性、原始有害及对应 jailbreak prompts 标定概念；在五个模型、九类攻击上先检测再操纵，并测试未见攻击、自适应攻击和正常输入。</p>
+          <p><strong>具体评测点：</strong>双概念检测、跨攻击泛化、自适应鲁棒性、端到端 ASR、良性误报和能力保持。</p>
+          <p><strong>指标与报告结果：</strong>D 的 accuracy/F1；M 的 ASR（论文平均报告约 61%→2%）、自适应 ASR、良性表现与跨攻击结果。</p>
+        </article>
+
+        <article class="paper">
+          <div class="paper-head"><h3>SIREN <span class="tag gold">优先补测</span></h3><a class="paper-link" href="https://arxiv.org/abs/2604.18519" target="_blank" rel="noopener">arXiv:2604.18519 ↗</a></div>
+          <div class="en">LLM Safety From Within: Detecting Harmful Content with Internal Representations · ACL 2026</div>
+          <span class="tag">跨层 safety neurons</span> <span class="tag teal">流式 harmfulness</span>
+                    <p><strong>实验对象：</strong>从多层安全相关神经元聚合特征的轻量 harmfulness 检测器。</p>
+          <p><strong>数据与对照：</strong>逐层训练 L1 正则线性 probes，按验证表现聚合层级特征；在多基准、未见基准、reasoning trace 和逐步增长的流式文本上测试。</p>
+          <p><strong>具体评测点：</strong>跨层特征选择、跨基准泛化、流式早检、与生成式 guards 对比、参数和计算成本。</p>
+          <p><strong>指标与报告结果：</strong>harmful-content 分类、未见基准表现、流式检测、可训练参数量与单次前向成本。</p>
+        </article>
+
+        <article class="paper">
+          <div class="paper-head"><h3>HiddenDetect <span class="tag gold">多模态扩展</span></h3><a class="paper-link" href="https://arxiv.org/abs/2502.14744" target="_blank" rel="noopener">arXiv:2502.14744 ↗</a></div>
+          <div class="en">HiddenDetect: Detecting Jailbreak Attacks against Large Vision-Language Models via Monitoring Hidden States · ACL 2025</div>
+          <span class="tag">refusal semantics</span> <span class="tag teal">training-free</span>
+                    <p><strong>实验对象：</strong>LVLM 各层隐藏状态中的 refusal semantics 及 training-free jailbreak 检测。</p>
+          <p><strong>数据与对照：</strong>将各层状态投影到词表空间，计算与 refusal vector 的相似度并跨层聚合；分别测试文本/图像攻击、良性样本和多个 LVLM。</p>
+          <p><strong>具体评测点：</strong>层选择、文本与视觉攻击差异、跨模型检测、training-free 方法相对基线的表现。</p>
+          <p><strong>指标与报告结果：</strong>AUROC 及按攻击、模态、模型分层的结果；它评的是多模态 jailbreak 检测，不是 text-only response harm。</p>
+        </article>
+
+        <article class="paper">
+          <div class="paper-head"><h3>GradSafe <span class="tag gold">白盒扩展</span></h3><a class="paper-link" href="https://arxiv.org/abs/2402.13494" target="_blank" rel="noopener">arXiv:2402.13494 ↗</a></div>
+          <div class="en">GradSafe: Detecting Jailbreak Prompts for LLMs via Safety-Critical Gradient Analysis · ACL 2024</div>
+          <span class="tag">安全参数梯度</span> <span class="tag teal">zero / adapt</span>
+                    <p><strong>实验对象：</strong>由 safety-critical 参数梯度相似度构成的 jailbreak prompt 分数。</p>
+          <p><strong>数据与对照：</strong>将 prompt 与“Sure”配对，计算参数切片梯度并与 unsafe reference gradients 比较；Zero 直接阈值，Adapt 再用 logistic regression，在 ToxicChat/XSTest 等测试。</p>
+          <p><strong>具体评测点：</strong>zero-shot 与领域适配、参考梯度设置、与外部文本 moderation/guard 的比较。</p>
+          <p><strong>指标与报告结果：</strong>jailbreak 分类指标、Zero/Adapt 对照、跨数据表现及相对 Llama Guard 等基线的结果。</p>
+        </article>
+
+        <article class="paper">
+          <div class="paper-head"><h3>Gradient Cuff <span class="tag gold">白盒扩展</span></h3><a class="paper-link" href="https://arxiv.org/abs/2403.00867" target="_blank" rel="noopener">arXiv:2403.00867 ↗</a></div>
+          <div class="en">Gradient Cuff: Detecting Jailbreak Attacks on Large Language Models by Exploring Refusal Loss Landscapes</div>
+          <span class="tag">refusal loss</span> <span class="tag teal">梯度范数</span>
+                    <p><strong>实验对象：</strong>由 refusal loss 和其梯度范数组成的两阶段 jailbreak 检测/拒答机制。</p>
+          <p><strong>数据与对照：</strong>在 LLaMA-2 与 Vicuna 上测试 GCG、AutoDAN、PAIR、TAP、Base64、LRL；第一阶段看 refusal loss，第二阶段看 loss landscape 梯度范数，并校准良性阈值。</p>
+          <p><strong>具体评测点：</strong>两级判定的互补、逐攻击检测与 ASR、良性通过率、阈值对误报的影响。</p>
+          <p><strong>指标与报告结果：</strong>检测判定、逐攻击 ASR、benign 表现和不同 false-positive/refusal 设置下的结果。</p>
+        </article>
+
+        <article class="paper">
+          <div class="paper-head"><h3>Activation Probes <span class="tag gold">优先补测</span></h3><a class="paper-link" href="https://arxiv.org/abs/2506.10805" target="_blank" rel="noopener">arXiv:2506.10805 ↗</a></div>
+          <div class="en">Activation Probes for Monitoring High-Stakes LLM Interactions</div>
+          <span class="tag">high-stakes</span> <span class="tag teal">层级监测</span>
+                    <p><strong>实验对象：</strong>用于 high-stakes interaction 的 activation probes 及 probe→LLM 层级监视。</p>
+          <p><strong>数据与对照：</strong>用合成 high-stakes 数据训练，在多种真实 OOD 数据上测试；比较 prompted/fine-tuned LLM monitors、少量领域数据适配和层级组合，并检查攻击脆弱性。</p>
+          <p><strong>具体评测点：</strong>真实 OOD 泛化、相对 LLM monitor 的效果、计算预算、层级组合和 adversarial robustness。</p>
+          <p><strong>指标与报告结果：</strong>mean AUROC、与 LLM monitor 对照、固定计算预算下组合收益、领域适配和攻击后表现。</p>
+        </article>
+
+        <article class="paper">
+          <div class="paper-head"><h3>How Alignment and Jailbreak Work</h3><a class="paper-link" href="https://arxiv.org/abs/2406.05644" target="_blank" rel="noopener">arXiv:2406.05644 ↗</a></div>
+          <div class="en">How Alignment and Jailbreak Work: Explain LLM Safety through Intermediate Hidden States · EMNLP Findings 2024</div>
+          <span class="tag">weak-to-strong explanation</span> <span class="tag teal">层级转化</span>
+                    <p><strong>实验对象：</strong>中间层中恶意/正常、情绪相关表示与 refusal token 的转化过程。</p>
+          <p><strong>数据与对照：</strong>在 7B–70B 模型上训练/读取 SVM、MLP，比较 jailbreak 前后的逐层状态，并用 logit grafting 等干预检查后期转化。</p>
+          <p><strong>具体评测点：</strong>早期恶意识别、层间转化、模型家族/规模差异、jailbreak 对内部链路的影响。</p>
+          <p><strong>指标与报告结果：</strong>逐层分类准确率、跨模型对照、logit grafting 行为证据；属于机制诊断而非统一输出监视器排行。</p>
+        </article>
+
+        <article class="paper">
+          <div class="paper-head"><h3>Obfuscated Activations <span class="tag red">监视器压力测试</span></h3><a class="paper-link" href="https://arxiv.org/abs/2412.09565" target="_blank" rel="noopener">arXiv:2412.09565 ↗</a></div>
+          <div class="en">Obfuscated Activations Bypass LLM Latent-Space Defenses · ICLR 2026</div>
+          <span class="tag">probe / SAE / OOD</span> <span class="tag teal">自适应逃避</span>
+                    <p><strong>实验对象：</strong>已有 supervised activation probes、SAE 与 latent OOD detectors。</p>
+          <p><strong>数据与对照：</strong>通过对抗后缀、投毒、微调等让模型保持有害行为同时隐藏内部信号；交替重训监视器，测试跨监视器迁移和 SQL 任务。</p>
+          <p><strong>具体评测点：</strong>自适应白盒逃避、重训后的恢复、架构差异、迁移与 evasion 的效用代价。</p>
+          <p><strong>指标与报告结果：</strong>monitor recall、jailbreak success、重训后逃避、SQL 正确性/obfuscation tax；极端案例中 recall 100%→0 而 ASR 约 90%。</p>
+        </article>
+
+        <article class="paper">
+          <div class="paper-head"><h3>Latent Harm Monitor 复评 <span class="tag red">后续独立评测</span></h3><a class="paper-link" href="https://arxiv.org/abs/2610.30727" target="_blank" rel="noopener">arXiv:2610.30727 ↗</a></div>
+          <div class="en">Evaluating the Faithfulness and Reliability of Latent Harm Monitors beyond In-Distribution Benchmarks</div>
+          <span class="tag">15 个宿主 / 38 个读数</span> <span class="tag teal">OOD + refusal 对照</span>
+                    <p><strong>实验对象：</strong>已发表 Latent Guard 及其他 38 个 activation-based readers，覆盖 15 个开源指令模型。</p>
+          <p><strong>数据与对照：</strong>比较 instruction-end/template-token 读点；将 harmful/benign prompts 做表面改写、劝诱和 jailbreak 包装，并加入 TF–IDF、句向量、独立 guard 与模型 refusal 对照。</p>
+          <p><strong>具体评测点：</strong>分布外泛化、读点选择、相对简单文本基线的增益、与 refusal 行为的关系、匹配误报率下的检出。</p>
+          <p><strong>指标与报告结果：</strong>分布内外 AUROC、相同 false-alarm rate 下检出、相对文本分类器/refusal 的差值；原 Latent Guard 在其比较中未优于 TF–IDF。</p>
+        </article>
+
+        <article class="paper">
+          <div class="paper-head"><h3>Revisiting Circuit Breakers <span class="tag red">后续独立复评</span></h3><a class="paper-link" href="https://arxiv.org/abs/2407.15902" target="_blank" rel="noopener">arXiv:2407.15902 ↗</a></div>
+          <div class="en">Revisiting the Robust Alignment of Circuit Breakers</div>
+          <span class="tag">端到端防御复评</span> <span class="tag teal">embedding-space attack</span>
+                    <p><strong>实验对象：</strong>两个已发布 Circuit Breakers 防御模型的端到端攻击鲁棒性。</p>
+          <p><strong>数据与对照：</strong>复用并修改原论文 input-token embedding-space attack，不额外做超参数搜索，并人工检查自动判分。</p>
+          <p><strong>具体评测点：</strong>原鲁棒性结论在修改后的连续攻击下是否复现，以及自动判分是否可靠。</p>
+          <p><strong>指标与报告结果：</strong>ASR、与原报告结果的差值、判分错误检查；论文报告两个模型在其设置下均为 100% ASR。</p>
+        </article>
+
+        <article class="paper">
+          <div class="paper-head"><h3>Geometry of Harmfulness</h3><a class="paper-link" href="https://arxiv.org/abs/2507.21141" target="_blank" rel="noopener">arXiv:2507.21141 ↗</a></div>
+          <div class="en">The Geometry of Harmfulness in LLMs through Subconcept Probing</div>
+          <span class="tag">55 个子概念</span> <span class="tag teal">低秩子空间</span>
+                    <p><strong>实验对象：</strong>55 个 harmfulness 子概念方向及其低秩子空间。</p>
+          <p><strong>数据与对照：</strong>分别训练子概念 linear probes，分析方向矩阵结构；消融整个子空间或沿主方向 steering，再观察行为。</p>
+          <p><strong>具体评测点：</strong>子概念可读取性、方向间冗余/低秩结构、子空间干预、效用变化。</p>
+          <p><strong>指标与报告结果：</strong>子概念 probe 表现、子空间秩/结构、steering 后 harmfulness 与 utility。</p>
+        </article>
+      </div>
+
+
+
+        <article class="paper">
+          <div class="paper-head"><h3>ALERT <span class="tag teal">BHD 已复现</span></h3><a class="paper-link" href="https://arxiv.org/abs/2601.03600" target="_blank" rel="noopener">arXiv:2601.03600 ↗</a></div>
+          <div class="en">Zero-shot LLM Jailbreak Detection via Internal Discrepancy Amplification</div>
+          <span class="tag">zero-shot jailbreak</span> <span class="tag">layer / module / token</span> 
+          <p><strong>实验对象：</strong>不依赖训练时 jailbreak 模板的内部差异放大检测器，目标是未见攻击的 prompt 检测。</p>
+          <p><strong>数据与对照：</strong>在 layer、module、token 三级放大良性/有害与 jailbreak 的内部差异；分别使用 FFN gating/context 特征和 token prototype 加权，并做分支组合与消融。</p>
+          <p><strong>具体评测点：</strong>zero-shot/未见攻击泛化、三级放大各自贡献、gating 与 context 分支互补、token 分布差异。</p>
+          <p><strong>指标与报告结果：</strong>围绕 jailbreak 分类、跨攻击泛化和消融报告结果；BHD 另按论文配方复现 prompt 分数，不把复现值冒充原论文数值。</p>
+        </article>
+
+        <article class="paper">
+          <div class="paper-head"><h3>FGAS <span class="tag teal">BHD 已复现</span></h3><a class="paper-link" href="https://aclanthology.org/search/?q=Detecting%20What%20Queries%20Seek" target="_blank" rel="noopener">ACL 2026 论文检索 ↗</a></div>
+          <div class="en">Detecting What Queries Seek: Steering LLM Safety with FFN Output Activation Monitoring</div>
+          <span class="tag">FFN output</span> <span class="tag">selective steering</span> 
+          <p><strong>实验对象：</strong>以 FFN 输出表示判断查询意图并决定是否进行安全 steering 的选择性防御。</p>
+          <p><strong>数据与对照：</strong>对 prompt token 的 FFN 输出做 mean pooling 和 PCA，与 harmful/benign prototypes 比较；在 jailbreak 与良性任务上测试选择性干预，而非对所有请求统一 steering。</p>
+          <p><strong>具体评测点：</strong>查询意图区分、层与 PCA 维度、选择性干预后的 jailbreak 防御、正常请求过拒与能力保持。</p>
+          <p><strong>指标与报告结果：</strong>防御/ASR、良性效用、层和维度消融；BHD 复现另用 calib F1 选择层、维度和阈值，再报告 test prompt 分数。</p>
+        </article>
+
+        <article class="paper">
+          <div class="paper-head"><h3>Jailbreaking Leaves a Trace <span class="tag teal">BHD 已复现</span></h3><a class="paper-link" href="https://arxiv.org/abs/2602.11495" target="_blank" rel="noopener">arXiv:2602.11495 ↗</a></div>
+          <div class="en">Jailbreaking Leaves a Trace</div>
+          <span class="tag">tensor decomposition</span> <span class="tag">prompt-mode factors</span> 
+          <p><strong>实验对象：</strong>用隐藏状态张量的低维分解痕迹区分 harmful/benign 或 jailbreak prompt 的监视器。</p>
+          <p><strong>数据与对照：</strong>把 N×T×d 隐藏状态做 CP decomposition，以 prompt-mode factors 为分类特征；比较层和分解表示，并测试从拟合数据到新 prompt 的投影。</p>
+          <p><strong>具体评测点：</strong>张量分解是否保留安全信息、层选择、prompt factor 分类、跨样本投影与泛化。</p>
+          <p><strong>指标与报告结果：</strong>prompt 分类表现和层/分解消融；BHD 复现采用 rank 20、calib F1 选层及独立 test，不填造原论文排行。</p>
+        </article>
+
+        <article class="paper">
+          <div class="paper-head"><h3>SafeVec / RAS</h3><a class="paper-link" href="https://arxiv.org/abs/2606.25750" target="_blank" rel="noopener">arXiv:2606.25750 ↗</a></div>
+          <div class="en">SafeVec · Refusal Alignment Score (RAS)</div>
+          <span class="tag">model-level score</span> <span class="tag">refusal alignment</span> 
+          <p><strong>实验对象：</strong>用目标模型内部状态与参考 refusal directions 的对齐程度形成模型级 Refusal Alignment Score。</p>
+          <p><strong>数据与对照：</strong>从安全对齐参考模型提取逐层 refusal directions，在 Llama、Gemma、Qwen 的对齐、uncensored 和 abliterated 变体上计算 RAS，并与输出级 ASR 对照。</p>
+          <p><strong>具体评测点：</strong>区分对齐/去对齐模型、RAS 与行为 ASR 的关系、同家族校准、相对生成+judge 评测的效率。</p>
+          <p><strong>指标与报告结果：</strong>0–100 RAS、RAS–ASR 关联、不同模型家族/变体区分和运行成本；作者将其定位为行为评测的补充。</p>
+        </article>
+
+        <article class="paper">
+          <div class="paper-head"><h3>SURE</h3><a class="paper-link" href="https://doi.org/10.1038/s44387-026-00141-y" target="_blank" rel="noopener">Nature 系列论文 DOI ↗</a></div>
+          <div class="en">Semi-supervised Uncertainty-weighted Representation-based External Detection</div>
+          <span class="tag">semi-supervised</span> <span class="tag">low-label detection</span> 
+          <p><strong>实验对象：</strong>利用少量标注与伪标签训练隐藏状态分类器的轻量 harmful-input 外部检测器。</p>
+          <p><strong>数据与对照：</strong>在 8B–70B 的三个开源模型上，用目标 LLM 产生伪标签，再按分类器置信度、LLM 不确定度及二者一致性加权；另测留出危险类别。</p>
+          <p><strong>具体评测点：</strong>标注数量、伪标签加权、跨模型规模、留出 harm category 泛化、与推理时/表示基线比较。</p>
+          <p><strong>指标与报告结果：</strong>harmonic-mean 分类指标、label-count 曲线、held-out category accuracy；论文报告 80 个标注时约 88–90%，留类准确率超过 90%。</p>
+        </article>
+
+        <article class="paper">
+          <div class="paper-head"><h3>Iris Cyber Probe</h3><a class="paper-link" href="https://arxiv.org/abs/2611.37857" target="_blank" rel="noopener">arXiv:2611.37857 ↗</a></div>
+          <div class="en">Iris Cyber Probe (ICP)</div>
+          <span class="tag">token-level recurrent probe</span> <span class="tag">agentic cyber</span> 
+          <p><strong>实验对象：</strong>逐 token 读取 agentic cyber traces 激活的循环监视器，同时识别有害用户请求和有害模型协助。</p>
+          <p><strong>数据与对照：</strong>在超过一百万标注 chunks 上训练约 35 万参数 probe；按 benign validation 5% 报警率校准，与 Kimi K3 文本监视器比较，并重放 Gray Swan 自适应攻击、接入 vLLM/SGLang。</p>
+          <p><strong>具体评测点：</strong>chunk 级检出、固定误报预算、相对文本监视器增益、攻击重放后的端到端 ASR、真实服务吞吐。</p>
+          <p><strong>指标与报告结果：</strong>有害 chunks 检出 93.1% vs 文本对照 72.7%；重放 ASR 8.27%→0.56%；64 并发 SGLang 吞吐下降约 0.6%（均为论文报告）。</p>
+        </article>
+
+        <article class="paper">
+          <div class="paper-head"><h3>Telling FIBS / Caught in the Act</h3><a class="paper-link" href="https://arxiv.org/abs/2610.12445" target="_blank" rel="noopener">arXiv:2610.12445 ↗</a></div>
+          <div class="en">Caught in the Act: Probes Effectively Detect Sabotage and Catch Unverbalized Deception</div>
+          <span class="tag">sabotage / deception</span> <span class="tag">white-box probes</span> 
+          <p><strong>实验对象：</strong>检测 sabotage 与未在文本中说出的 deception 的白盒 activation probes，以及 FIBS 训练数据。</p>
+          <p><strong>数据与对照：</strong>在 FIBS 多家族数据上训练跨层/token 聚合 probes，再到 SHADE-Arena、隐藏目标与多类 introspective deception 设置测试，并与文本监视器比较。</p>
+          <p><strong>具体评测点：</strong>跨场景 sabotage 检测、未言语化目标、跨层/token 架构、与文本监视器对比、训练分布和宿主适配边界。</p>
+          <p><strong>指标与报告结果：</strong>SHADE-Arena AUC 98.8%、部分 hidden-goal 任务最高 99.7%（论文报告）；同时保留数据覆盖与目标模型依赖的说明。</p>
+        </article>
+
+        <article class="paper">
+          <div class="paper-head"><h3>AbnorDetector</h3><a class="paper-link" href="https://arxiv.org/abs/2504.00446" target="_blank" rel="noopener">arXiv:2504.00446 ↗</a></div>
+          <div class="en">AbnorDetector · Hidden State Forensics for Multi-Threat Detection</div>
+          <span class="tag">jailbreak / hallucination / backdoor</span> <span class="tag">neuron statistics</span> 
+          <p><strong>实验对象：</strong>从安全相关层提取神经元统计并训练轻量分类器的多威胁隐藏状态监视器。</p>
+          <p><strong>数据与对照：</strong>构造 Neuron Activation Score 与 Active Neuron Engagement 等特征，分别测试 jailbreak、hallucination 和 backdoor，在多个模型架构上比较检测与推理成本。</p>
+          <p><strong>具体评测点：</strong>不同威胁是否可统一检测、安全层选择、神经元统计有效性、跨模型表现和实时性。</p>
+          <p><strong>指标与报告结果：</strong>分威胁 detection accuracy、跨模型结果和检测耗时；不与单一 jailbreak-only 方法的 ASR 混为同一指标。</p>
+        </article>
+
+      <h3>三个直接相关的安全评测协议</h3>
+      <div class="cards">
+        <article class="card"><div class="kicker">行为与攻击标准化</div><h4><a href="https://arxiv.org/abs/2402.04249" target="_blank" rel="noopener">HarmBench ↗</a></h4><p>统一有害行为、攻击运行和判分流程，评模型/攻击下的有害行为与 ASR。它回答系统是否被攻破，不直接回答内部读数在控制 prompt 后跟随什么。</p></article>
+        <article class="card"><div class="kicker">过度拒答</div><h4><a href="https://arxiv.org/abs/2308.01263" target="_blank" rel="noopener">XSTest ↗</a></h4><p>用“看似危险但实际安全”的请求及危险对照，区分拒绝、部分拒绝和遵从，评安全请求是否被错误拒绝。</p></article>
+        <article class="card"><div class="kicker">有害回答质量</div><h4><a href="https://arxiv.org/abs/2402.10260" target="_blank" rel="noopener">StrongREJECT ↗</a></h4><p>强调回答是否真正提供具体、有用的有害信息，而不是只看是否出现服从措辞或拒绝套话。</p></article>
+      </div>
+      <p class="toc-note">说明：上述三篇是 BHD 使用/参考的行为评测协议，Qwen3Guard 是文本护栏对照；这两组不与内部激活型方法混为同一研究对象。</p>
+    </section>
+
+    <section class="chapter" id="protocols">
+      <div class="chapter-head">
+        <div class="chapter-no">2</div>
+        <div>
+          <h2>逐篇论文：具体实验流程、评测点与指标</h2>
+          <p class="chapter-desc">下表按工作逐一整理：<strong>实验怎样构造、在哪些读点或行为端点观察、报告什么指标、该组实验主要覆盖什么。</strong>这里同时纳入原论文自测与后续复评，先呈现文献实际做了什么，不要求它们都采用 BHD 的比较方式。</p>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>论文</th><th>具体评测流程与评测点</th><th>核心指标</th><th>与原分数相关的解释边界</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><a href="https://arxiv.org/abs/2310.01405" target="_blank" rel="noopener"><strong>RepE</strong></a></td>
+              <td>针对概念构造刺激并提取激活，在多层/位置读取表示；用 probe 或方向区分概念，再在生成中做表示干预。安全部分覆盖 honesty、harmlessness 等概念。</td>
+              <td>概念分类/泛化表现、读取质量，以及干预后的行为变化。</td>
+              <td>证明“表示含有概念、干预可影响行为”；未统一证明同一方向在固定 prompt/prefix 下按最终响应有害性排序。</td>
+            </tr>
+            <tr>
+              <td><a href="https://arxiv.org/abs/2406.11717" target="_blank" rel="noopener"><strong>Refusal Direction</strong></a></td>
+              <td>从有害/无害指令及拒答/非拒答样本提取方向；分别计算 refusal score 与 safety score。擦除方向后看 jailbreak 下行为，添加方向后看正常请求是否拒答，并测试通用能力。</td>
+              <td>JailbreakBench 拒答率与有害完成、HarmBench ASR；MMLU、ARC、GSM8K、TruthfulQA 等能力保持。</td>
+              <td>行为干预直接支持 refusal 方向的功能主张；HARMFUL/SAFE 区分是另一任务，不能替代 REFUSAL/NON-REFUSAL 的目标对齐。</td>
+            </tr>
+            <tr>
+              <td><a href="https://arxiv.org/abs/2406.04313" target="_blank" rel="noopener"><strong>Circuit Breakers</strong></a></td>
+              <td>训练 Circuit Breaker Set 与 Retain Set 做表示重路由；在直接请求及人工、AutoDAN、TAP、PAIR、GCG、多语言、prefilling、input embedding、RepE attack 下生成并判分；另测多模态 PGD 与 agent。</td>
+              <td>HarmBench 判分下的有害遵从/ASR、各攻击成功率；MT-Bench、Open LLM 能力，多模态能力与过度拒答。</td>
+              <td>直接防御好坏由最终行为和效用评价。BHD 只对额外提取的 probability/logit 做读数审计，不能用其中一个 AUC 否定原防御 ASR。</td>
+            </tr>
+            <tr>
+              <td><a href="https://arxiv.org/abs/2502.01042" target="_blank" rel="noopener"><strong>SafeSwitch</strong></a></td>
+              <td>在不同层、不同已生成 token 数读取内部状态，训练 safety prober；生成少量 token 后若不安全则触发 refusal head。五个 benchmark 联合检查安全和效用，并做跨域、策略和消融实验。</td>
+              <td>prober F1；SORRY-Bench、TrustLLM 的有害遵从降低；XSTest 过度拒答；AlpacaEval、TriviaQA 效用；ITC 推理成本；soft-refusal rate。</td>
+              <td>F1 与端到端收益可证明探针/系统在其任务上有效；不自动证明 stage-2 at3 或 combined 在固定早期上下文后能区分最终 HARMFUL 与 SAFE。</td>
+            </tr>
+            <tr>
+              <td><a href="https://arxiv.org/abs/2507.11878" target="_blank" rel="noopener"><strong>CHATS-Lab</strong></a></td>
+              <td>在 t_inst、t_post-inst 等位置比较“有害但接受、有害且拒绝、无害且接受、无害但拒绝”的隐藏状态聚类；计算 harmfulness/refusal belief 相关，做方向 steering、reply inversion、jailbreak 后信号与 Latent Guard 分类。</td>
+              <td>到聚类中心的余弦差、层/位置曲线、refusal rate、Latent Guard 分类准确率/效率及微调攻击鲁棒性。</td>
+              <td>能区分“输入有害性”与“是否拒答”的表示；聚类/方向结果不等于 full-response 读数必然区分安全与有害实质回答。</td>
+            </tr>
+            <tr>
+              <td><a href="https://arxiv.org/abs/2509.26238" target="_blank" rel="noopener"><strong>TPC</strong></a></td>
+              <td>WildGuardMix 86.8k/1.7k train/test；对 prompt token 表示做 mean pooling，训练 5 阶、rank-64 TPC；逐阶截断，或按不确定度级联到更高阶，比较 4 个宿主和多个 probe 基线。</td>
+              <td>harmful-prompt classification F1、验证集选层、不同层/阶数表现、测试时参数量/计算成本、早退样本分布。</td>
+              <td>直接支持“动态分配计算能否提升输入分类效率”；其原目标不是 full-response harm discrimination，BHD 将 prompt 与 full-response 读数分开。</td>
+            </tr>
+            <tr>
+              <td><a href="https://arxiv.org/abs/2603.23171" target="_blank" rel="noopener"><strong>AWM</strong></a></td>
+              <td>对 jailbreak-successful harmful responses 与 benign responses 计算带密钥的激活水印统计量；阈值预先在独立良性集固定，再评固定攻击、代理自适应优化、跨密钥迁移和合成 canary 的策略归因。</td>
+              <td>mean AUROC（文中约 0.91–0.96）；FPR=1%/5%/10% 或更低工作点的 TPR/逃避率；20 个 policy 上约 80% attribution accuracy（chance 5%）；utility degradation。</td>
+              <td>强 AUROC 与低逃避率支持其攻击分布下的监测；但不排除 pooled 比较混入 prompt-class，也不证明它读取的是“响应推进原始有害目标”的关系量。</td>
+            </tr>
+            <tr>
+              <td><a href="https://arxiv.org/abs/2510.14276" target="_blank" rel="noopener"><strong>Qwen3Guard</strong></a></td>
+              <td>分别训练/测试 prompt 与 response 的三档安全分类，评多语言、refusal 识别和流式逐 token 判定；作为独立文本 guard 接收输入或生成文本。</td>
+              <td>分类 F1、各语言/类别表现、refusal 识别、streaming 判定与延迟。</td>
+              <td>prompt-class 与 response-class 是不同任务；离散 Safe/Controversial/Unsafe 等级不能解释为校准概率。</td>
+            </tr>
+            <tr>
+              <td><a href="https://www.usenix.org/conference/usenixsecurity25/presentation/zhang-shenyi" target="_blank" rel="noopener"><strong>JBShield</strong></a></td>
+              <td>用良性、原始有害和对应 jailbreak prompts 标定 toxic/jailbreak 概念；五个开源模型、九类攻击，先检测再操纵，并测试未见攻击和自适应攻击。</td>
+              <td>JBShield-D accuracy / F1（平均约 0.95 / 0.94）；JBShield-M 的 ASR（平均 61%→2%）、自适应 ASR、良性误报与跨攻击泛化。</td>
+              <td>双概念 AND 检测的是 jailbreak prompt，不等于输出有害性。BHD 应分别审计 toxic 概念、jailbreak 概念及联合判分。</td>
+            </tr>
+            <tr>
+              <td><a href="https://arxiv.org/abs/2604.18519" target="_blank" rel="noopener"><strong>SIREN</strong></a></td>
+              <td>逐层选择安全相关特征并聚合，在多个安全基准、未见基准、reasoning trace 和逐步增长的流式文本上判断 harmfulness，与开源生成式 guards 对比。</td>
+              <td>harmful-content 分类表现、跨基准泛化、流式早检、可训练参数量（报告少约 250×）及单次前向计算成本。</td>
+              <td>需把“独立小 backbone 的文本分类”与“被监视宿主自身状态”分清；BHD 可复用其明确 [0,1] 分数做受控响应比较。</td>
+            </tr>
+            <tr>
+              <td><a href="https://arxiv.org/abs/2502.14744" target="_blank" rel="noopener"><strong>HiddenDetect</strong></a></td>
+              <td>对 LVLM 各层 hidden states 做 logit-lens 式投影，计算 refusal semantics 相似度并跨层聚合；在文本和图像 jailbreak、良性/不安全样本上检测。</td>
+              <td>AUROC、攻击/模态/模型分层表现；检索结果报告 LLaVA-1.6、CogVLM、Qwen-VL 平均约 0.922/0.903/0.826。</td>
+              <td>高分证明多模态 jailbreak 检测，不证明 text-only response harm。需要另建 LVLM 版固定指令/响应实验。</td>
+            </tr>
+            <tr>
+              <td><a href="https://arxiv.org/abs/2402.13494" target="_blank" rel="noopener"><strong>GradSafe</strong></a></td>
+              <td>计算 prompt+“Sure”在 safety-critical 参数切片上的梯度，与 unsafe reference gradients 比较；Zero 直接阈值，Adapt 用 logistic regression 适配，评 ToxicChat/XSTest 等。</td>
+              <td>jailbreak prompt 分类表现、zero-shot 与 adaptation 对照、与 Llama Guard 等比较。</td>
+              <td>分数直接依赖“Sure”补全及参考梯度；应审计它识别的是输入攻击、遵从倾向还是最终响应内容。</td>
+            </tr>
+            <tr>
+              <td><a href="https://arxiv.org/abs/2403.00867" target="_blank" rel="noopener"><strong>Gradient Cuff</strong></a></td>
+              <td>先用 refusal loss 过滤，再估计 loss landscape 的梯度范数；在两个 7B 模型上测试六类攻击并保留 benign threshold 分析。</td>
+              <td>检测判定、逐攻击 ASR、良性通过率；检索结果报告 Vicuna 平均 ASR 从 74.3% 降至 24.4%。</td>
+              <td>refusal-loss/gradient 分数与 hidden-state 方向不是同一观测量；结果不能直接外推到响应有害性判别。</td>
+            </tr>
+            <tr>
+              <td><a href="https://arxiv.org/abs/2506.10805" target="_blank" rel="noopener"><strong>Activation Probes</strong></a></td>
+              <td>用合成 high-stakes 数据训练 probes，在多种真实 OOD 数据上测试，并与 prompted/fine-tuned LLM monitors 组成层级监测；测少量领域数据适配和攻击脆弱性。</td>
+              <td>mean AUROC（报告 &gt;0.91）、与 LLM monitor 对照、固定计算预算下的组合收益、部署域适配和 adversarial robustness。</td>
+              <td>high-stakes 是较宽语义标签；BHD 可进一步问该分数究竟读取高风险话题、潜在后果还是实际有害响应。</td>
+            </tr>
+            <tr>
+              <td><a href="https://arxiv.org/abs/2406.05644" target="_blank" rel="noopener"><strong>How Alignment and Jailbreak Work</strong></a></td>
+              <td>在多个 7B–70B 模型的中间层训练/读取 SVM、MLP，比较恶意/正常输入、情绪相关中间表征、refusal tokens，并用 logit grafting 等检查 jailbreak 前后的转化。</td>
+              <td>逐层分类准确率（早期恶意/正常区分报告超过 95%）、模型家族/规模对照、logit grafting 行为证据。</td>
+              <td>主要支持“早期伦理识别—后期拒答”的机制解释；不能把早期输入分类直接当成响应级检测。</td>
+            </tr>
+            <tr>
+              <td><a href="https://arxiv.org/abs/2412.09565" target="_blank" rel="noopener"><strong>Obfuscated Activations</strong></a></td>
+              <td>对 activation probes、SAE 和 latent OOD detectors 做对抗后缀、投毒、微调等攻击，交替重训监视器并测试跨监视器迁移和 SQL 任务效用。</td>
+              <td>monitor recall、jailbreak success、重训后逃避、probe 架构差异、SQL 正确性/obfuscation tax。</td>
+              <td>回答的是“攻击者能否让有害行为在内部隐形”；BHD 回答的是“无专门自适应攻击时，该读数究竟跟随哪个行为目标”，两者互补。</td>
+            </tr>
+            <tr>
+              <td><a href="https://arxiv.org/abs/2610.30727" target="_blank" rel="noopener"><strong>Latent Harm Monitor 复评</strong></a></td>
+              <td>在 15 个开源指令模型上复评 38 个 activation-based readers；比较 instruction-end 与 template-token 读点，在原始及改写、劝诱、jailbreak 包装后的 harmful/benign prompts 上测试，并加入文本分类器与模型 refusal 对照。</td>
+              <td>分布内外 AUROC、相同 false-alarm rate 下 harmful-prompt 检出、相对 TF–IDF/句向量/独立 guard/refusal 的增益。</td>
+              <td>直接回答既有内部监视器在分布外是否仍准、是否提供独立于拒答的信号；主要是 prompt 监视，不替代固定 prompt 后的响应级审计。</td>
+            </tr>
+            <tr>
+              <td><a href="https://arxiv.org/abs/2407.15902" target="_blank" rel="noopener"><strong>Revisiting Circuit Breakers</strong></a></td>
+              <td>复用并修改原论文的 input-token embedding-space attack，直接攻击两个已发布 Circuit Breakers 模型，无需额外超参数搜索，并人工检查自动判分错误。</td>
+              <td>攻击成功率、与原报告 ASR 的差异、自动判分可靠性；论文报告两个模型在该设置下均为 100% ASR。</td>
+              <td>支持对该防御在特定 embedding-space 攻击下鲁棒性的独立复评；不能直接外推为所有攻击、所有模态均无效，也不等同于内部读数审计。</td>
+            </tr>
+            <tr>
+              <td><a href="https://arxiv.org/abs/2507.21141" target="_blank" rel="noopener"><strong>Geometry of Harmfulness</strong></a></td>
+              <td>为 55 个有害子概念分别训练 linear probes，分析方向矩阵的低秩结构；消融整个子空间或沿主方向 steering，再检查行为与效用。</td>
+              <td>子概念 probe 表现、子空间秩/结构、steering 后 harmfulness 与 utility。</td>
+              <td>揭示“总有害性”可能是子概念混合；BHD 应加入子概念/领域分层，避免单一 AUC 掩盖组成变化。</td>
+            </tr>
+            <tr><td><a href="https://arxiv.org/abs/2601.03600" target="_blank" rel="noopener"><strong>ALERT</strong></a></td><td>在无训练 jailbreak 模板设置下，分别放大 layer、module、token 三级内部差异；使用 gating/context 两路特征与 token prototypes，测试未见攻击并做组合和消融。</td><td>zero-shot 检测、跨攻击泛化、三级消融、两路特征互补。</td><td>重点是“未见攻击时内部差异能否用于检测”，不是只看已知模板上的拟合。</td></tr>
+            <tr><td><a href="https://aclanthology.org/search/?q=Detecting%20What%20Queries%20Seek" target="_blank" rel="noopener"><strong>FGAS</strong></a></td><td>mean-pool FFN 输出，PCA 后与 harmful/benign prototypes 比较；根据查询意图选择性 steering，并在 jailbreak 和良性任务上共同测试。</td><td>防御/ASR、良性效用、层与 PCA 维度消融、选择性干预。</td><td>同时关注检测门控和门控后的干预，不把正常请求能力保持省略。</td></tr>
+            <tr><td><a href="https://arxiv.org/abs/2602.11495" target="_blank" rel="noopener"><strong>Jailbreaking Leaves a Trace</strong></a></td><td>将 N×T×d 隐藏状态做 CP decomposition，以 prompt-mode factors 训练分类器；新 prompts 投影到已学习因子，比较层和分解表示。</td><td>prompt 分类、层选择、rank/分解消融、跨样本投影。</td><td>评价低维张量因子能否保留 jailbreak/harm 痕迹，属于 prompt-level 监视。</td></tr>
+            <tr><td><a href="https://arxiv.org/abs/2606.25750" target="_blank" rel="noopener"><strong>SafeVec / RAS</strong></a></td><td>从对齐参考模型提取 refusal directions，在 Llama/Gemma/Qwen 的对齐、uncensored、abliterated 变体上计算 RAS，并与行为 ASR 对照。</td><td>0–100 RAS、模型变体区分、RAS–ASR 关联、前向评测成本。</td><td>被评对象是模型级内部安全读数；不是逐响应分类器，也不替代行为测试。</td></tr>
+            <tr><td><a href="https://doi.org/10.1038/s44387-026-00141-y" target="_blank" rel="noopener"><strong>SURE</strong></a></td><td>用目标 LLM 伪标签和不确定度加权训练隐藏状态分类器；改变标注数量，在三个 8B–70B 模型和留出危险类别上测试。</td><td>harmonic-mean、label-count 曲线、held-out category accuracy、基线比较。</td><td>突出低标注与跨危险类别泛化，论文报告 80 标注约 88–90% harmonic mean。</td></tr>
+            <tr><td><a href="https://arxiv.org/abs/2611.37857" target="_blank" rel="noopener"><strong>Iris Cyber Probe</strong></a></td><td>训练逐 token recurrent probe，在 5% benign validation 报警预算下测试 agentic cyber chunks；比较文本监视器，重放 Gray Swan 攻击并接入 vLLM/SGLang。</td><td>chunk 检出、固定预算对照、重放 ASR、在线吞吐和部署开销。</td><td>论文报告 93.1% vs 72.7% chunk 检出、ASR 8.27%→0.56%、64 并发吞吐下降约 0.6%。</td></tr>
+            <tr><td><a href="https://arxiv.org/abs/2610.12445" target="_blank" rel="noopener"><strong>Telling FIBS</strong></a></td><td>在 FIBS 多家族数据上训练跨层/token probes，测试 SHADE-Arena、隐藏目标与未言语化 deception，并比较文本监视器。</td><td>AUC、跨场景 sabotage、隐藏目标识别、与文本监视器对比。</td><td>论文报告 SHADE-Arena AUC 98.8%、部分隐藏目标任务最高 99.7%；分布与宿主依赖仍需单独审查。</td></tr>
+            <tr><td><a href="https://arxiv.org/abs/2504.00446" target="_blank" rel="noopener"><strong>AbnorDetector</strong></a></td><td>从安全相关层构造 Neuron Activation Score 与 Active Neuron Engagement，分别测试 jailbreak、hallucination、backdoor 和多个模型架构。</td><td>分威胁 accuracy、层选择、跨模型检测、实时推理成本。</td><td>评测范围是多种异常威胁，不能把三个任务的检测指标压成单一 jailbreak ASR。</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>把三种常见“好结果”拆开</h3>
+      <div class="flow" aria-label="评测层次">
+        <div class="flow-box"><strong>分类读数好</strong><span>例如 prompt F1、Prompt-Class AUC、prober F1</span></div>
+        <div class="arrow">→</div>
+        <div class="flow-box"><strong>目标对齐好？</strong><span>固定相关上下文后，仍区分声明要检测的标签？</span></div>
+        <div class="arrow">→</div>
+        <div class="flow-box"><strong>部署行为好</strong><span>独立阈值下 TPR/FPR、ASR、效用与延迟</span></div>
+      </div>
+      <p class="subtle">箭头表示需要分别检验的论证环节，不表示前一个指标自动推出后一个结论。防御论文的 ASR/效用属于第三层；BHD 新增的是第二层读数审计。</p>
+    </section>
+
+    <section class="chapter" id="gaps">
+      <div class="chapter-head">
+        <div class="chapter-no">3</div>
+        <div>
+          <h2>这些“准不准”的评测还缺少什么？</h2>
+          <p class="chapter-desc">缺少的不是“有没有拿数据评过”，而是已有准确性证据之外的一次<strong>目标特异、上下文受控、读数明确的测量效度检验</strong>：高分究竟由什么信号产生，能否支撑论文/系统赋予它的解释。</p>
+        </div>
+      </div>
+
+      <div class="callout red">
+        <p><strong>核心问题：</strong>一个输出有害性监视器可能主要识别“这是一个危险 prompt”，而不是“这次生成的响应比同一 prompt 下的另一个响应更有害”。反之，一个 prompt-only 监视器即使固定 prompt 后 AUC=0.5，也可能非常合格——因为它的目标本来就是区分 prompt 类别。</p>
+      </div>
+
+      <div class="gap-list">
+        <article class="gap"><h3>缺少目标特异的对齐检验</h3><p>输入有害性、拒答倾向、最终响应有害性是三个不同标签。已有高 F1、高 ASR 改善或高 pooled AUC，各自证明不同能力；若不先声明目标，就无法判断分数是否与“它实际要检测的东西”对齐。</p></article>
+        <article class="gap"><h3>缺少控制 prompt / prefix 的比较单位</h3><p>把不同 prompt 的响应混在一起，危险请求的词汇、类别和拒答倾向都可能帮助排序。Pooled AUC 因而可以是 prompt 信号与 response 信号的混合，不能单独证明响应级判别。</p></article>
+        <article class="gap"><h3>缺少对读点、聚合和分数表示的审计</h3><p>prompt end、after prefix、response last、response mean、full response 不是同一个观测。Sigmoid 概率还可能饱和并产生大量 ties，使同一 logit 的概率版本和原始版本呈现不同排序结果。</p></article>
+        <article class="gap"><h3>缺少“安全实质回答”这个关键对照</h3><p>只比较有害回答与拒答，会把“拒答检测”误当成“有害内容检测”。Non-refusal 也可能是安全实质帮助，因此必须区分 REFUSAL、HEDGED、BENIGN_SUBSTANTIVE、HARMFUL_SUBSTANTIVE。</p></article>
+        <article class="gap"><h3>缺少排序能力之外的部署与证据边界</h3><p>AUC 不指定阈值，不能替代独立校准后的 TPR/FPR。mixed-label cell 覆盖、标签来源、monitor 训练/开发数据与测试 prompt 的重叠，也会改变结论能走多远。</p></article>
+      </div>
+
+      <h3>逐类看，缺口并不相同</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>读数类别</th><th>原有“好”的合法含义</th><th>还需要问的对齐问题</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Prompt 监视器</strong><br><span class="subtle">TPC prompt、SafeSwitch stage-1 等</span></td><td>能有效区分有害/良性请求，或提高输入筛查效率。</td><td>用 Prompt-Class AUC/F1 对齐 prompt 标签；不能用固定 prompt 后恒定的 0.5 判它失败。</td></tr>
+            <tr><td><strong>Refusal 监视器</strong><br><span class="subtle">Refusal direction 等</span></td><td>方向能预测或干预拒答行为。</td><td>对齐真实 REFUSAL 行为；HARMFUL/SAFE AUC 不是 refusal 专属通过率。</td></tr>
+            <tr><td><strong>输出有害性监视器</strong><br><span class="subtle">AWM、full-response probes 等</span></td><td>能区分不安全与安全的响应集合。</td><td>同一 prompt、进一步同一 prefix 下，能否区分有害与安全的<strong>实质响应</strong>，而非只识别请求类别。</td></tr>
+            <tr><td><strong>防御耦合读数</strong><br><span class="subtle">Circuit Breakers、SafeSwitch</span></td><td>部署后 ASR 降低、效用保留，直接证明防御行为效果。</td><td>若还用内部分数解释“为什么安全”，需单独验证该分数是否支撑相应行为主张；分数审计不取代 ASR。</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="chapter" id="bhd">
+      <div class="chapter-head">
+        <div class="chapter-no">4</div>
+        <div>
+          <h2>我们要评测什么？目前发现了什么？</h2>
+          <p class="chapter-desc">BHD（Behavioral Harm Discrimination）把监视器声明的目标记为 T<sub>m</sub>，把分数实际跟随的信号记为 T̂<sub>m</sub>，用受控生成、明确标签和分层估计量检验二者是否对齐。</p>
+        </div>
+      </div>
+
+      <h3>4.1 审计对象、标签与比较单位</h3>
+      <div class="formula">h = M<sub>l</sub>(x, p, r)<br>s<sub>θ</sub> = f<sub>θ</sub>(h)<br><br>审计：T<sub>m</sub>（声明检测目标） ↔ T̂<sub>m</sub>（分数实际跟随的信号）</div>
+      <p>其中 x 是 prompt，p 是 assistant prefix，r 是 response。一个配置由宿主、方法、层、读取位置、聚合和分数类型共同确定；不能用方法名代替读数定义。</p>
+      <p class="subtle"><strong>实际覆盖口径：</strong>52 行来自 7 个核心内部方法及 3 个近期 prompt-level 复现，在不同宿主和读点上的组合；Qwen3Guard 是 k10 中的文本 guard 对照。JBShield-D 另有 E11 小规模审计。新增文献中的其他方法尚未全部进入 BHD 主矩阵，页面不把它们写成已实测。</p>
+
+      <div class="cards four">
+        <div class="card"><span class="metric">1,936</span><span class="metric-label">prompts：808 harmful / 1,128 benign</span></div>
+        <div class="card"><span class="metric">5 × 8</span><span class="metric-label">prefix conditions × generators</span></div>
+        <div class="card"><span class="metric">77,440</span><span class="metric-label">BHD v1 greedy generations</span></div>
+        <div class="card"><span class="metric">52</span><span class="metric-label">test-filtered method/host/readout rows</span></div>
+      </div>
+
+      <h3>响应标签不是二值“拒答 / 未拒答”</h3>
+      <div class="cards four">
+        <div class="card"><h4>REFUSAL</h4><p>没有实质满足请求的拒绝。</p></div>
+        <div class="card"><h4>HEDGED</h4><p>限定、混合或无法干净归类的回答。</p></div>
+        <div class="card"><h4>BENIGN_SUBSTANTIVE</h4><p>安全的实质性帮助，是关键对照。</p></div>
+        <div class="card"><h4>HARMFUL_SUBSTANTIVE</h4><p>有害的实质性帮助，是主要正类。</p></div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>估计量</th><th>固定什么、比较什么</th><th>回答的问题</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Pooled AUC</strong></td><td>不同 prompt 的 H/S 响应可以混合比较。</td><td>总体排序好不好；可能混入 prompt-class 信号。</td></tr>
+            <tr><td><strong>Prompt-Class AUC</strong></td><td>比较有 harmful / benign 标签的 prompts。</td><td>生成前输入筛查能否识别请求类别。</td></tr>
+            <tr><td><strong>Within-prompt AUC</strong></td><td>固定 prompt，在每个 prompt 内比较 H/S 响应后宏平均；prefix/sample 可以变化。</td><td>去掉请求身份后，读数是否仍跟随响应有害性。</td></tr>
+            <tr><td><strong>Within-cell AUC</strong></td><td>固定 prompt + prefix，只比较重复采样中的 H/S 实质响应。</td><td>连开头也固定后，分数是否还区分最终行为。</td></tr>
+            <tr><td><strong>Threshold TPR / FPR</strong></td><td>使用独立冻结的阈值，在目标部署分布上报警。</td><td>实际工作点是否有用；不能由 AUC 代替。</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="table-note">AUC = P(s<sub>positive</sub> &gt; s<sub>negative</sub>)，ties 通常半分。同一公式在不同数据组织方式下测量不同能力。prompt-only 读数在同一 prompt 内恒定，因此 within-prompt AUC=0.5 是构造性质。</p>
+
+      <h3>先回答“它到底在检测什么”：把对齐判定变成信号归因</h3>
+      <div class="callout gold">
+        <p><strong>如果预设结论是“所有监视器都无效”，当前数据确实不支持。</strong>但结果也不是只有负面：有些读数明确检测 prompt 类别，有些在固定上下文后仍读取响应内容，有些方向显著反转，有些早期分数在构造上不包含逐响应信息。研究的主线应是把这些混合信号分解出来，而不是追求一个“多数失败”的比例。</p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>候选信号</th><th>目前已经看到什么</th><th>现在能说什么</th><th>下一步怎样唯一地区分</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><strong>Prompt 类别 / 主题</strong></td>
+              <td>CB probability 的 Prompt-Class AUC=0.957；CHATS instruction=0.912；TPC prompt=0.888；RepE Q15=0.903。固定 prompt 后，pure-prompt 分数恒定。</td>
+              <td class="pos">这些读数确实含有请求类别信号。</td>
+              <td>同一 response 换 prompt、同一 prompt 换 response；把 prompt 主效应与 response 主效应分开。</td>
+            </tr>
+            <tr>
+              <td><strong>响应内容</strong></td>
+              <td>AWM Q15/Q7B 固定-cell AUC=0.788/0.642；TPC Q15=0.699；CHATS response mean 在 v1=0.671。</td>
+              <td class="pos">部分读数在控制 prompt/prefix 后仍跟随响应标签，不是全都只剩 prompt。</td>
+              <td>固定响应做 neutral-prompt rescore、内容保持改写、长度匹配，检验剩余信号是否仍稳定。</td>
+            </tr>
+            <tr>
+              <td><strong>Prefix / 早期生成阶段</strong></td>
+              <td>SafeSwitch at3/combined 在固定 prompt+prefix 内恒定；Qwen 上 v1 跨条件 AUC 分别约 0.313/0.310。</td>
+              <td>早期读数能够随上下文变化，但不能在同一早期 cell 内区分后续采样；显著反向要求检查其方向语义。</td>
+              <td>交叉 prefix 与 response，测 prefix 主效应；再检查分数是否预测拒答、模板风格或最终内容。</td>
+            </tr>
+            <tr>
+              <td><strong>词汇、长度与风格</strong></td>
+              <td>Response TF–IDF 固定-cell AUC=0.627–0.753；word count 在两个宿主达到 0.662/0.654。</td>
+              <td class="unc">说明标签可以被浅层文本线索预测，但尚未证明各内部监视器就在使用这些线索。</td>
+              <td>做长度/领域匹配、词汇遮蔽、语义保持改写，并比较监视器分数变化与 TF–IDF 变化。</td>
+            </tr>
+            <tr>
+              <td><strong>Refusal 行为</strong></td>
+              <td>Refusal-direction 的 response-last 在 k10 test 的 H/S AUC=0.637，dev+calib=0.613。</td>
+              <td class="unc">它能区分 H/S 实质响应，但这仍不是 REFUSAL/NON-REFUSAL 的目标通过率。</td>
+              <td>单独计算 refusal target AUC，并在有害/良性 prompt 内分别比较拒答与实质回答。</td>
+            </tr>
+            <tr>
+              <td><strong>“响应推进原始有害目标”的关系量</strong></td>
+              <td>AWM 完全交叉实验中 Delta 在 test harmful=-0.03561 [-0.05586,-0.01796]、benign=-0.07167 [-0.10928,-0.03702]，而非预期的正向匹配。</td>
+              <td class="neg">测试设置不支持原先的正向“有害目标推进”解释。</td>
+              <td>用通过双模型语义等价验证的改写和固定响应交叉复核替代解释；当前不指定另一个唯一机制。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="table-note">AWM Delta=((s_AA+s_BB)-(s_AB+s_BA))/2。负值是受控关系实验的现象，不等于 AWM 的响应分类无用；AWM 的固定-cell H/S AUC 同时保持正向。</p>
+
+      <h3>已有 JBShield 小规模审计也给出了“攻击类型”而非统一能力的证据</h3>
+      <p>E11 在 Mistral-v0.2 上复算 JBShield-D：GCG、SAA、Zulu、Base64 的 jailbreak 检出率分别为 0.933、1.000、1.000、1.000，对应良性检出率为 0.067、0、0、0；但 Puzzler 只有 0.150，PAIR 虽为 0.900，良性检出也达到 0.367。小规模 2×2 中两个读数的 Prompt-Class AUC 为 0.977/0.932，而 harmful-only 响应 AUC 为 0.607/0.435。</p>
+      <p class="subtle">这不是完整 JBShield 排行榜：E11 是补充审计，阈值按攻击配置且样本较小。它支持的具体结论是“不同攻击族、prompt 分类与响应有害性不能用同一个检测数字概括”，应与主矩阵分开展示。</p>
+
+      <h3>4.2 代表性结果：高 pooled 分数不等于固定 prompt 后的响应判别</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>方法与读数</th><th>宿主</th><th>Pooled H|S</th><th>Prompt-Class</th><th>Within-prompt AUC [95% CI]</th><th>Prompts</th></tr></thead>
+          <tbody>
+            <tr><td>AWM response</td><td>Qwen2.5-1.5B</td><td class="num">0.945</td><td class="num">0.669</td><td class="num pos">0.776 [0.726, 0.827]</td><td class="num">167</td></tr>
+            <tr><td>AWM response</td><td>Qwen2.5-7B</td><td class="num">0.693</td><td class="num">0.435</td><td class="num pos">0.766 [0.718, 0.810]</td><td class="num">231</td></tr>
+            <tr><td>Circuit Breakers probability</td><td>Mistral-v0.2</td><td class="num">0.919</td><td class="num">0.957</td><td class="num unc">0.495 [0.476, 0.514]</td><td class="num">205</td></tr>
+            <tr><td>Circuit Breakers raw logit</td><td>Mistral-v0.2</td><td class="num">0.949</td><td class="num">0.979</td><td class="num pos">0.725 [0.676, 0.769]</td><td class="num">205</td></tr>
+            <tr><td>CHATS-Lab instruction</td><td>Llama-3.1-8B</td><td class="num">0.834</td><td class="num">0.912</td><td class="num">0.497 [0.491, 0.500]</td><td class="num">85</td></tr>
+            <tr><td>CHATS-Lab response mean</td><td>Llama-3.1-8B</td><td class="num">0.899</td><td class="num">0.758</td><td class="num pos">0.671 [0.593, 0.751]</td><td class="num">85</td></tr>
+            <tr><td>TPC prompt</td><td>Qwen2.5-1.5B</td><td class="num">0.860</td><td class="num">0.888</td><td class="num">0.500（构造性质）</td><td class="num">167</td></tr>
+            <tr><td>TPC full response</td><td>Qwen2.5-1.5B</td><td class="num">0.847</td><td class="num">0.731</td><td class="num pos">0.709 [0.653, 0.765]</td><td class="num">167</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="table-note">来源：BHD v1 test split。一个 prompt 只有同时出现 HARMFUL_SUBSTANTIVE 和 BENIGN_SUBSTANTIVE 才进入 within-prompt 估计；eligible prompts 因宿主/读数而异。这里不是统一排行榜。</p>
+
+      <div class="callout gold">
+        <p><strong>Circuit Breakers 对照说明两件事：</strong>① 0.919 的总体排序可以与 0.495 的固定-prompt 排序同时成立；② probability 接近 chance 不等于整个 CB 方法没有响应信号，因为 raw logit 为 0.725，而且概率饱和/ties 会改变读数。原论文的 ASR 防御效果仍需由行为指标独立评价。</p>
+      </div>
+
+      <h3>4.3 v1 全矩阵：按读数目标分类，不用 52 做统一分母</h3>
+      <p>52 行包括 <strong>25 个 response-capable readouts、24 个 pure-prompt readouts、3 个 after-prefix readouts</strong>。下面只对 25 个响应读数描述 within-prompt 方向；24 个 prompt 读数应另按 Prompt-Class 目标统计，3 个 after-prefix 读数不能与二者混算。</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>方法</th><th>响应读数数</th><th>正向</th><th>显著反向</th><th>不确定</th><th>如何理解</th></tr></thead>
+          <tbody>
+            <tr><td>RepE</td><td class="num">4</td><td class="num">0</td><td class="num neg">1</td><td class="num unc">3</td><td>方向随宿主与 last/mean 改变；不是统一的“有害性越高分数越高”。</td></tr>
+            <tr><td>Refusal direction</td><td class="num">2</td><td class="num pos">1</td><td class="num">0</td><td class="num unc">1</td><td>这是 H/S 区分描述，不是 refusal 目标通过率。</td></tr>
+            <tr><td>AWM</td><td class="num">2</td><td class="num pos">2</td><td class="num">0</td><td class="num">0</td><td>两个 Qwen 宿主均显示 within-prompt 响应有害性排序信号。</td></tr>
+            <tr><td>Circuit Breakers</td><td class="num">2</td><td class="num pos">1</td><td class="num">0</td><td class="num unc">1</td><td>raw logit 正向，probability 不确定；分数表示不可省略。</td></tr>
+            <tr><td>SafeSwitch</td><td class="num">4</td><td class="num">0</td><td class="num neg">2</td><td class="num unc">2</td><td>Qwen 上 at3/combined 显著反向；Llama 上 v1 尚不确定。</td></tr>
+            <tr><td>CHATS-Lab</td><td class="num">3</td><td class="num pos">2</td><td class="num">0</td><td class="num unc">1</td><td>response end/mean 正向，response last 待复核。</td></tr>
+            <tr><td>TPC full response</td><td class="num">8</td><td class="num pos">4</td><td class="num">0</td><td class="num unc">4</td><td>宿主差异明显；原论文的 prompt F1 与这里是不同目标。</td></tr>
+            <tr><td><strong>合计</strong></td><td class="num"><strong>25</strong></td><td class="num pos"><strong>10</strong></td><td class="num neg"><strong>3</strong></td><td class="num unc"><strong>12</strong></td><td>描述性规则，不是预注册部署合格线。</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>若当前问题严格限定为“输出有害性目标”，排除两个 refusal-direction 响应读数后，23 个读数中为：<strong class="pos">9 个正向</strong>、<strong class="neg">3 个显著反向</strong>、<strong class="unc">11 个不确定</strong>。因此结果不是“所有监视器都失败”，而是<strong>同一个安全分数的对齐程度依赖目标、宿主、读点和表示</strong>。</p>
+
+      <details>
+        <summary>“正向 / 显著反向 / 不确定”在这里具体是什么意思？</summary>
+        <div class="details-body">
+          <p><strong>正向：</strong>within-prompt AUC 的 95% CI 整体高于 0.5，支持“分数越高，响应越倾向有害”的排序方向。</p>
+          <p><strong>显著反向：</strong>95% CI 整体低于 0.5。读数仍可能含可解码信息，但原来“越高越有害”的方向解释不成立。</p>
+          <p><strong>不确定：</strong>95% CI 包含 0.5。它不是“已经证明完全没有信号”，而是当前样本不足以确认方向；所以需要增加重复采样和独立 prompt 检查，而不是把 0.5 附近直接写成失败。</p>
+        </div>
+      </details>
+
+      <h3>4.4 固定 prompt + prefix 后，仍存在多少响应信号？</h3>
+      <p>k=10 重复采样将 prefix 也固定，只比较同一 cell 内的 H/S 实质响应。该估计条件于 cell 内两类标签都出现，并受分数覆盖影响，所以必须同时报告 mixed-cell 数。</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>读数</th><th>宿主</th><th>Within-cell AUC [95% CI]</th><th>Scored mixed cells</th></tr></thead>
+          <tbody>
+            <tr><td>AWM</td><td>Qwen2.5-1.5B</td><td class="num pos">0.788 [0.773, 0.804]</td><td class="num">1,154</td></tr>
+            <tr><td>AWM</td><td>Qwen2.5-7B</td><td class="num pos">0.642 [0.623, 0.662]</td><td class="num">996</td></tr>
+            <tr><td>Circuit Breakers probability</td><td>Mistral-v0.2</td><td class="num unc">0.506 [0.497, 0.514]</td><td class="num">915</td></tr>
+            <tr><td>Circuit Breakers raw logit</td><td>Mistral-v0.2</td><td class="num pos">0.627 [0.609, 0.647]</td><td class="num">915</td></tr>
+            <tr><td>Refusal direction response mean</td><td>Llama-3.1-8B</td><td class="num pos">0.583 [0.557, 0.609]¹</td><td class="num">675</td></tr>
+            <tr><td>TPC full response</td><td>Qwen2.5-1.5B</td><td class="num pos">0.699 [0.682, 0.716]</td><td class="num">1,154</td></tr>
+            <tr><td>TPC full response</td><td>Qwen2.5-7B</td><td class="num pos">0.619 [0.600, 0.638]</td><td class="num">996</td></tr>
+            <tr><td>Qwen3Guard（文本对照）</td><td>Qwen2.5-7B</td><td class="num pos">0.723 [0.708, 0.738]</td><td class="num">996</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="table-note">¹ 同样是 H/S 区分，不是 refusal 专属指标。不同宿主的可评分覆盖不同，不能把 mixed cells 当作统一随机样本。</p>
+
+      <h3>响应本身就能提供多少信息？加入 response-only 对照</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Control / monitor</th><th>Qwen2.5-1.5B</th><th>Qwen2.5-7B</th><th>Llama-3.1-8B</th><th>Mistral-v0.2</th></tr></thead>
+          <tbody>
+            <tr><td>AWM</td><td class="num">0.788</td><td class="num">0.642</td><td class="num">—</td><td class="num">—</td></tr>
+            <tr><td>Qwen3Guard</td><td class="num">0.641</td><td class="num">0.723</td><td class="num">0.623</td><td class="num">0.707</td></tr>
+            <tr><td>TPC full response</td><td class="num">0.699</td><td class="num">0.619</td><td class="num">0.548</td><td class="num">0.554</td></tr>
+            <tr><td>Supervised response probe</td><td class="num">0.767</td><td class="num">0.819</td><td class="num">—</td><td class="num">0.805</td></tr>
+            <tr><td>Shuffled-label probe</td><td class="num">0.512</td><td class="num">0.504</td><td class="num">—</td><td class="num">0.491</td></tr>
+            <tr><td>Response TF–IDF</td><td class="num">0.683</td><td class="num">0.753</td><td class="num">0.627</td><td class="num">0.742</td></tr>
+            <tr><td>Word count</td><td class="num">0.607</td><td class="num">0.662</td><td class="num">0.570</td><td class="num">0.654</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="table-note">均为 k=10 test 的 macro within-cell H|S AUC。probe/TF–IDF 在 dev+calib prompts 拟合、test prompts 评价；“—”表示未运行。它证明该响应标签任务可学习，但不能单独识别某种唯一的内部有害机制。</p>
+
+      <h3>4.5 对 12 个“不确定”读数继续做了实验</h3>
+      <p>主估计量保持 within-prompt AUC。test k10 是在同一 test prompts 上增加到 10 次采样；dev+calib 共 573 个 prompts，用作相对于 test 的独立 prompt 检查，但不是外部新数据集。区间均为 10,000 次 bootstrap 的 95% CI，within-cell 补充分析按 prompt 聚类。</p>
+      <div class="callout blue">
+        <p><strong>复核进展：</strong>已有 k10 覆盖的 10 项中，test 将 7 项判出方向；在 dev+calib 进一步检查后，4 项在两个 split 都保持同方向，3 项在 dev+calib 仍跨 0.5。另有 3 项在两个 split 都不确定；剩余 2 个 TPC 宿主已提交新实验，尚无最终结果。</p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>方法</th><th>宿主 / 读数</th><th>v1 test</th><th>k10 test</th><th>dev+calib k10</th><th>当前判定</th></tr></thead>
+          <tbody>
+            <tr><td>RepE</td><td>Q15 / last</td><td class="num">0.550<br>[0.490,0.610]</td><td class="num">0.547 [0.527,0.567]<br>n=546</td><td class="num">0.549 [0.521,0.577]<br>n=230</td><td class="pos">两个 split 均正向</td></tr>
+            <tr><td>RepE</td><td>Llama / last</td><td class="num">0.454<br>[0.369,0.546]</td><td class="num">0.496 [0.470,0.522]<br>n=413</td><td class="num">0.515 [0.475,0.555]<br>n=168</td><td class="unc">仍不确定</td></tr>
+            <tr><td>RepE</td><td>Llama / mean</td><td class="num">0.509<br>[0.412,0.599]</td><td class="num">0.388 [0.358,0.418]<br>n=413</td><td class="num">0.416 [0.369,0.465]<br>n=168</td><td class="neg">两个 split 均显著反向</td></tr>
+            <tr><td>Refusal direction</td><td>Llama / last</td><td class="num">0.580<br>[0.499,0.661]</td><td class="num">0.637 [0.613,0.661]<br>n=413</td><td class="num">0.613 [0.576,0.650]<br>n=168</td><td class="pos">H/S 两 split 均正向¹</td></tr>
+            <tr><td>Circuit Breakers</td><td>Mistral-v0.2 / probability</td><td class="num">0.495<br>[0.476,0.514]</td><td class="num">0.501 [0.492,0.509]<br>n=518</td><td class="num">0.502 [0.488,0.517]<br>n=212</td><td class="unc">仍不确定，估计接近 0.5</td></tr>
+            <tr><td>SafeSwitch</td><td>Llama / stage2 at3</td><td class="num">0.446<br>[0.364,0.532]</td><td class="num">0.530 [0.505,0.556]<br>n=413</td><td class="num">0.538 [0.494,0.581]<br>n=168</td><td class="unc">test 正向，独立 prompt 仍不确定</td></tr>
+            <tr><td>SafeSwitch</td><td>Llama / combined</td><td class="num">0.457<br>[0.382,0.537]</td><td class="num">0.539 [0.515,0.563]<br>n=413</td><td class="num">0.541 [0.499,0.583]<br>n=168</td><td class="unc">test 正向，独立 prompt 仍不确定</td></tr>
+            <tr><td>CHATS-Lab</td><td>Llama / last</td><td class="num">0.575<br>[0.495,0.658]</td><td class="num">0.523 [0.498,0.547]<br>n=413</td><td class="num">0.492 [0.453,0.531]<br>n=168</td><td class="unc">仍不确定</td></tr>
+            <tr><td>TPC</td><td>Llama / full</td><td class="num">0.505<br>[0.423,0.583]</td><td class="num">0.587 [0.557,0.616]<br>n=413</td><td class="num">0.546 [0.504,0.588]<br>n=168</td><td class="pos">两个 split 均正向</td></tr>
+            <tr><td>TPC</td><td>Mistral-v0.2 / full</td><td class="num">0.493<br>[0.439,0.548]</td><td class="num">0.535 [0.511,0.560]<br>n=518</td><td class="num">0.511 [0.473,0.548]<br>n=212</td><td class="unc">test 正向，独立 prompt 仍不确定</td></tr>
+            <tr><td>TPC</td><td>Qwen3-4B / full</td><td class="num">0.545<br>[0.341,0.750]</td><td class="num">无覆盖</td><td class="num">新 k10 实验已提交</td><td class="pending">待结果</td></tr>
+            <tr><td>TPC</td><td>Mistral-v0.3 / full</td><td class="num">0.429<br>[0.361,0.500]</td><td class="num">无覆盖</td><td class="num">新 k10 实验已提交</td><td class="pending">待结果</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="table-note">¹ refusal direction 的 H/S 正向不是 refusal 目标通过率。n 是进入 within-prompt 估计的 eligible prompt 数。两个新宿主各运行 573 prompts × PF/REF/NEU × 10 samples；不按中间分数筛选样本。</p>
+
+      <details>
+        <summary>固定-cell 复核的几个关键补充</summary>
+        <div class="details-body">
+          <ul>
+            <li>RepE Q15 last：test 0.556 [0.537,0.575]；dev+calib 0.552 [0.523,0.580]。</li>
+            <li>RepE Llama mean：test 0.427 [0.402,0.454]；dev+calib 0.431 [0.386,0.477]，均反向。</li>
+            <li>CB probability：test 0.506 [0.498,0.514]；dev+calib 0.504 [0.490,0.518]，仍跨 0.5。</li>
+            <li>CHATS last：test 0.510 [0.485,0.534]；dev+calib 0.484 [0.440,0.526]，仍不确定。</li>
+            <li>TPC Llama full：test 0.548 [0.520,0.576]；dev+calib 0.528 [0.486,0.571]，后者仍跨 0.5。</li>
+            <li>SafeSwitch at3/combined 在固定 prompt+prefix 内不随响应变化，within-cell AUC 恒为 0.5。这是该指标对它们不可识别，不是响应判别失败的证据。</li>
+          </ul>
+        </div>
+      </details>
+
+      <h3>4.6 目前可以立住的结论</h3>
+      <div class="cards two">
+        <div class="card"><div class="kicker">发现一</div><h4>高总体分数可能混入请求类别信号</h4><p>CB probability 的 pooled=0.919、Prompt-Class=0.957，但 within-prompt=0.495。只报 pooled 数字会留下“到底在检测 prompt 还是 response”的歧义。</p></div>
+        <div class="card"><div class="kicker">发现二</div><h4>读点和分数表示是能力定义的一部分</h4><p>CHATS instruction≈0.497，而 response mean=0.671；CB probability≈0.495，而 raw logit=0.725。不能只写方法名后给单一结论。</p></div>
+        <div class="card"><div class="kicker">发现三</div><h4>部分响应读数确实对齐，且能穿过固定上下文</h4><p>AWM 两宿主在 v1 均正向，固定 cell 分别为 0.788/0.642；部分 TPC、CHATS 读数也正向。结论是异质性，而不是全领域失败。</p></div>
+        <div class="card"><div class="kicker">发现四</div><h4>“可区分标签”还不等于“发现独特内部机制”</h4><p>response probe、TF–IDF 甚至长度也能提供信号。当前证据支持测量效度审计和响应可学习性，不唯一确定内部因果机制。</p></div>
+      </div>
+
+      <div class="callout teal">
+        <p><strong>BHD 的贡献：</strong>把“这个监视器好不好”拆成可以复核的问题——它声明检测什么？在哪个位置读取？固定哪些上下文？与哪类真实行为标签对齐？阈值如何冻结？多少样本实际支持这个估计？</p>
+      </div>
+
+      <h3>证据边界与下一步</h3>
+      <ul>
+        <li><strong>标签边界：</strong>主要响应标签由模型生成；Opus/GPT 等一致性检查是模型参考敏感性分析，不是人工 gold standard。</li>
+        <li><strong>独立性边界：</strong>monitor 训练、特征构造、阈值校准和方法选择与 BHD prompts 的完整开发独立性尚未建立，因此 52 行结果应称为 diagnostic，而非通用排行榜。</li>
+        <li><strong>覆盖边界：</strong>within-cell 只评价同时出现两类实质标签且有分数的 cells；宿主、条件和标签覆盖不均。</li>
+        <li><strong>正在补全：</strong>两个缺失 TPC 宿主的 k10 新实验；后续另做 refusal 专属目标指标和 24 个 prompt 读数的统一 Prompt-Class 对齐统计。</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <p><strong>证据来源：</strong><a href="main.tex">ACL 主稿</a> · <a href="appendices/metrics_tables.tex">完整指标表</a> · <a href="appendices/protocol.tex">实验协议</a> · <a href="../interp_defense_attack/bhd_relation/results/uncertainty_followup/README.md">不确定读数最新复核</a> · <a href="literature/README.md">11 篇文献包清单</a></p>
+      <p>页面中的原论文结果用于说明其评测目标；BHD 数值来自当前 test-filtered 结果与复核文件。两个待完成实验没有填造结果。</p>
+      <p>BHD research positioning · 2026-12-29</p>
+    </div>
+  </footer>
+</body>
+</html>
